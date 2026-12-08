@@ -23,6 +23,8 @@ public interface SystemMapper {
     RoleRow lockRole(long id);
     @Select("SELECT COUNT(*) FROM sys_user")
     long userCount();
+    @Select("SELECT COUNT(*) FROM sys_user WHERE role_id=1 AND enabled=TRUE")
+    long enabledAdminCount();
     @Select("SELECT COUNT(*) FROM sys_user u" + MATCH_USER)
     long countUsers(String keyword);
     @Select("SELECT u.id,u.username,u.display_name,u.enabled,u.role_id,r.name AS role_name FROM sys_user u JOIN sys_role r ON r.id=u.role_id"

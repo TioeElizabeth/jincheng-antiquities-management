@@ -42,4 +42,19 @@ class SystemServiceTest {
         assertThrows(BizException.class,() -> SystemService.validatePassword("文".repeat(25)));
         assertThrows(BizException.class,() -> SystemService.validatePassword(" ".repeat(24)));
     }
+
+    @Test
+    void administratorMayDisableAnotherAdministratorIfAnEnabledOneRemains() {
+        var operator = new UserInfo(8,"operator","管理员",1,"系统管理员",Set.of());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(operator,null,List.of()));
+        var role = new RoleRow(1,"ADMIN","系统管理员");
+        when(mapper.role(1)).thenReturn(role);
+        when(mapper.byId(9)).thenReturn(new Account(9,"second","其他管理员",true,"",1,1,"系统管理员","ADMIN",1));
+        when(mapper.enabledAdminCount()).thenReturn(2L,1L);
+        var change = new UserEdit("其他管理员",1,false);
+        service.editUser(9,change);
+        verify(mapper).updateUser(9,"其他管理员",1,false);
+        assertEquals(403,assertThrows(BizException.class,() -> service.editUser(9,change)).status());
+        verify(mapper,times(2)).lockRole(1L);
+    }
 }

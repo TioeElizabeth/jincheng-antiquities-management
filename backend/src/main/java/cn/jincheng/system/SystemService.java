@@ -49,11 +49,13 @@ public class SystemService {
     @Transactional
     public void editUser(long id,UserEdit req) {
         requireOtherUser(id);
+        // 所有可能撤销管理员资格的事务先锁定同一角色行，再检查当前已启用人数。
+        mapper.lockRole(1L);
         requireRole(req.roleId());
         var account = requireUser(id);
-        if (account.roleCode().equals("ADMIN") && (!req.enabled() || req.roleId() != account.roleId())) {
-            // 保留可用系统管理员，其他管理账号可另行赋予或调配普通业务角色。
-            throw new BizException(403,"系统管理员账号受保护");
+        if (account.enabled() && account.roleCode().equals("ADMIN")
+                && (!req.enabled() || req.roleId() != account.roleId()) && mapper.enabledAdminCount() <= 1) {
+            throw new BizException(403,"请保留至少一个启用的系统管理员");
         }
         mapper.updateUser(id,req.displayName(),req.roleId(),req.enabled());
         audit.record("更新用户","用户 #" + id + "，角色 #" + account.roleId() + " → #" + req.roleId() + "，启用 " + req.enabled());

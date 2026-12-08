@@ -51,7 +51,8 @@ public class ApiExceptionHandler {
         return error(409,"数据重复或引用关系冲突");
     }
 
-    @ExceptionHandler(DataAccessResourceFailureException.class)
+    @ExceptionHandler({DataAccessResourceFailureException.class,QueryTimeoutException.class,
+            org.springframework.data.redis.RedisSystemException.class})
     public ResponseEntity<?> unavailable() {
         return error(503,"存储服务暂不可用");
     }
