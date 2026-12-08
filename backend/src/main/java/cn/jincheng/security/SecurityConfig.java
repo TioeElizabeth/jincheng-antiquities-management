@@ -24,51 +24,71 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(12);
-    }
+  @Bean
+  PasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder(12);
+  }
 
-    @Bean
-    SecurityFilterChain chain(HttpSecurity http, ObjectMapper json, SessionService sessions, AuditService audit) throws Exception {
-        var bearer = new OncePerRequestFilter() {
-            @Override
-            protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
-                    throws IOException, ServletException {
-                String header = req.getHeader("Authorization");
-                if (header != null && header.startsWith("Bearer ")) {
-                    try {
-                        var user = sessions.authenticate(header.substring(7));
-                        if (user != null) {
-                            var grants = user.permissions().stream().map(SimpleGrantedAuthority::new).toList();
-                            SecurityContextHolder.getContext().setAuthentication(
-                                    new UsernamePasswordAuthenticationToken(user, null, grants));
-                        }
-                    } catch (org.springframework.dao.DataAccessException ex) {
-                        write(json, res, 503, "认证服务暂不可用");
-                        return;
-                    }
+  @Bean
+  SecurityFilterChain chain(
+      HttpSecurity http, ObjectMapper json, SessionService sessions, AuditService audit)
+      throws Exception {
+    var bearer =
+        new OncePerRequestFilter() {
+          @Override
+          protected void doFilterInternal(
+              HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+              throws IOException, ServletException {
+            String header = req.getHeader("Authorization");
+            if (header != null && header.startsWith("Bearer ")) {
+              try {
+                var user = sessions.authenticate(header.substring(7));
+                if (user != null) {
+                  var grants =
+                      user.permissions().stream().map(SimpleGrantedAuthority::new).toList();
+                  SecurityContextHolder.getContext()
+                      .setAuthentication(
+                          new UsernamePasswordAuthenticationToken(user, null, grants));
                 }
-                chain.doFilter(req,res);
+              } catch (org.springframework.dao.DataAccessException ex) {
+                write(json, res, 503, "认证服务暂不可用");
+                return;
+              }
             }
+            chain.doFilter(req, res);
+          }
         };
-        return http.csrf(c -> c.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .requestCache(c -> c.disable())
-                .logout(c -> c.disable())
-                .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/v3/api-docs/**",
-                        "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll().anyRequest().authenticated())
-                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex) -> write(json,res,401,"请重新登录"))
-                        .accessDeniedHandler((req,res,ex) -> {
-                            audit.record("权限拒绝", req.getMethod() + " " + req.getRequestURI());
-                            write(json,res,403,"无权执行此操作");
+    return http.csrf(c -> c.disable())
+        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .requestCache(c -> c.disable())
+        .logout(c -> c.disable())
+        .authorizeHttpRequests(
+            a ->
+                a.requestMatchers(
+                        "/api/auth/login",
+                        "/v3/api-docs/**",
+                        "/swagger-ui/**",
+                        "/swagger-ui.html",
+                        "/error")
+                    .permitAll()
+                    .anyRequest()
+                    .authenticated())
+        .exceptionHandling(
+            e ->
+                e.authenticationEntryPoint((req, res, ex) -> write(json, res, 401, "请重新登录"))
+                    .accessDeniedHandler(
+                        (req, res, ex) -> {
+                          audit.record("权限拒绝", req.getMethod() + " " + req.getRequestURI());
+                          write(json, res, 403, "无权执行此操作");
                         }))
-                .addFilterBefore(bearer, UsernamePasswordAuthenticationFilter.class).build();
-    }
+        .addFilterBefore(bearer, UsernamePasswordAuthenticationFilter.class)
+        .build();
+  }
 
-    private static void write(ObjectMapper json,HttpServletResponse res,int status,String message) throws IOException {
-        res.setStatus(status);
-        res.setContentType("application/json;charset=UTF-8");
-        json.writeValue(res.getOutputStream(), ApiResponse.error(status,message));
-    }
+  private static void write(ObjectMapper json, HttpServletResponse res, int status, String message)
+      throws IOException {
+    res.setStatus(status);
+    res.setContentType("application/json;charset=UTF-8");
+    json.writeValue(res.getOutputStream(), ApiResponse.error(status, message));
+  }
 }

@@ -1,63 +1,105 @@
 package cn.jincheng.system;
 
-import org.apache.ibatis.annotations.*;
-import java.util.List;
 import static cn.jincheng.system.SystemViews.*;
+
+import java.util.List;
+import org.apache.ibatis.annotations.*;
 
 /** 系统数据访问。所有用户输入通过预编译参数绑定。 */
 @Mapper
 public interface SystemMapper {
-    String ACCOUNT = """
-        SELECT u.id,u.username,u.display_name,u.enabled,u.password_hash,u.version,
-               u.role_id,r.name AS role_name,r.code AS role_code,r.version AS role_version
-        FROM sys_user u JOIN sys_role r ON r.id=u.role_id
-        """;
-    String MATCH_USER = " WHERE u.username LIKE CONCAT('%',#{keyword},'%') OR u.display_name LIKE CONCAT('%',#{keyword},'%') ";
-    String MATCH_LOG = " WHERE username LIKE CONCAT('%',#{keyword},'%') OR action LIKE CONCAT('%',#{keyword},'%') OR target LIKE CONCAT('%',#{keyword},'%') ";
+  String ACCOUNT =
+      """
+      SELECT u.id,u.username,u.display_name,u.enabled,u.password_hash,u.version,
+             u.role_id,r.name AS role_name,r.code AS role_code,r.version AS role_version
+      FROM sys_user u JOIN sys_role r ON r.id=u.role_id
+      """;
+  String MATCH_USER =
+      " WHERE u.username LIKE CONCAT('%',#{keyword},'%') OR u.display_name LIKE"
+          + " CONCAT('%',#{keyword},'%') ";
+  String MATCH_LOG =
+      " WHERE username LIKE CONCAT('%',#{keyword},'%') OR action LIKE CONCAT('%',#{keyword},'%') OR"
+          + " target LIKE CONCAT('%',#{keyword},'%') ";
 
-    @Select(ACCOUNT + " WHERE u.username=#{name}")
-    Account byUsername(String name);
-    @Select(ACCOUNT + " WHERE u.id=#{id}")
-    Account byId(long id);
-    @Select("SELECT id,code,name FROM sys_role WHERE id=#{id} FOR UPDATE")
-    RoleRow lockRole(long id);
-    @Select("SELECT COUNT(*) FROM sys_user")
-    long userCount();
-    @Select("SELECT COUNT(*) FROM sys_user WHERE role_id=1 AND enabled=TRUE")
-    long enabledAdminCount();
-    @Select("SELECT COUNT(*) FROM sys_user u" + MATCH_USER)
-    long countUsers(String keyword);
-    @Select("SELECT u.id,u.username,u.display_name,u.enabled,u.role_id,r.name AS role_name FROM sys_user u JOIN sys_role r ON r.id=u.role_id"
-            + MATCH_USER + "ORDER BY u.id LIMIT #{size} OFFSET #{offset}")
-    List<UserRow> users(String keyword, long offset, int size);
-    @Insert("INSERT INTO sys_user(username,display_name,password_hash,role_id,enabled) VALUES(#{username},#{displayName},#{hash},#{roleId},#{enabled})")
-    void insertUser(String username, String displayName, String hash, long roleId, boolean enabled);
-    @Update("UPDATE sys_user SET display_name=#{name},role_id=#{roleId},enabled=#{enabled},version=version+1 WHERE id=#{id}")
-    int updateUser(long id,String name,long roleId,boolean enabled);
-    @Update("UPDATE sys_user SET password_hash=#{hash},version=version+1 WHERE id=#{id} AND version=#{version}")
-    int password(long id,long version,String hash);
-    @Select("SELECT id,code,name FROM sys_role ORDER BY id")
-    List<RoleRow> roles();
-    @Select("SELECT id,code,name FROM sys_role WHERE id=#{id}")
-    RoleRow role(long id);
-    @Insert("INSERT INTO sys_role(code,name) VALUES(#{code},#{name})")
-    void insertRole(String code,String name);
-    @Select("SELECT id FROM sys_role WHERE code=#{code}")
-    long roleId(String code);
-    @Update("UPDATE sys_role SET name=#{name},version=version+1 WHERE id=#{id}")
-    void updateRole(long id,String name);
-    @Select("SELECT code,name,kind FROM sys_permission ORDER BY code")
-    List<Permission> permissions();
-    @Select("SELECT permission_code FROM sys_role_permission WHERE role_id=#{id} ORDER BY permission_code")
-    List<String> grants(long id);
-    @Delete("DELETE FROM sys_role_permission WHERE role_id=#{id}")
-    void clearGrants(long id);
-    @Insert("INSERT INTO sys_role_permission(role_id,permission_code) VALUES(#{id},#{code})")
-    void grant(long id,String code);
-    @Insert("INSERT INTO sys_audit(username,action,target) VALUES(#{username},#{action},#{target})")
-    void audit(String username,String action,String target);
-    @Select("SELECT COUNT(*) FROM sys_audit" + MATCH_LOG)
-    long countAudit(String keyword);
-    @Select("SELECT id,username,action,target,created_at FROM sys_audit" + MATCH_LOG + "ORDER BY id DESC LIMIT #{size} OFFSET #{offset}")
-    List<AuditRow> audits(String keyword,long offset,int size);
+  @Select(ACCOUNT + " WHERE u.username=#{name}")
+  Account byUsername(String name);
+
+  @Select(ACCOUNT + " WHERE u.id=#{id}")
+  Account byId(long id);
+
+  @Select("SELECT id,code,name FROM sys_role WHERE id=#{id} FOR UPDATE")
+  RoleRow lockRole(long id);
+
+  @Select("SELECT COUNT(*) FROM sys_user")
+  long userCount();
+
+  @Select("SELECT COUNT(*) FROM sys_user WHERE role_id=1 AND enabled=TRUE")
+  long enabledAdminCount();
+
+  @Select("SELECT COUNT(*) FROM sys_user u" + MATCH_USER)
+  long countUsers(String keyword);
+
+  @Select(
+      "SELECT u.id,u.username,u.display_name,u.enabled,u.role_id,r.name AS role_name FROM sys_user"
+          + " u JOIN sys_role r ON r.id=u.role_id"
+          + MATCH_USER
+          + "ORDER BY u.id LIMIT #{size} OFFSET #{offset}")
+  List<UserRow> users(String keyword, long offset, int size);
+
+  @Insert(
+      "INSERT INTO sys_user(username,display_name,password_hash,role_id,enabled)"
+          + " VALUES(#{username},#{displayName},#{hash},#{roleId},#{enabled})")
+  void insertUser(String username, String displayName, String hash, long roleId, boolean enabled);
+
+  @Update(
+      "UPDATE sys_user SET"
+          + " display_name=#{name},role_id=#{roleId},enabled=#{enabled},version=version+1 WHERE"
+          + " id=#{id}")
+  int updateUser(long id, String name, long roleId, boolean enabled);
+
+  @Update(
+      "UPDATE sys_user SET password_hash=#{hash},version=version+1 WHERE id=#{id} AND"
+          + " version=#{version}")
+  int password(long id, long version, String hash);
+
+  @Select("SELECT id,code,name FROM sys_role ORDER BY id")
+  List<RoleRow> roles();
+
+  @Select("SELECT id,code,name FROM sys_role WHERE id=#{id}")
+  RoleRow role(long id);
+
+  @Insert("INSERT INTO sys_role(code,name) VALUES(#{code},#{name})")
+  void insertRole(String code, String name);
+
+  @Select("SELECT id FROM sys_role WHERE code=#{code}")
+  long roleId(String code);
+
+  @Update("UPDATE sys_role SET name=#{name},version=version+1 WHERE id=#{id}")
+  void updateRole(long id, String name);
+
+  @Select("SELECT code,name,kind FROM sys_permission ORDER BY code")
+  List<Permission> permissions();
+
+  @Select(
+      "SELECT permission_code FROM sys_role_permission WHERE role_id=#{id} ORDER BY"
+          + " permission_code")
+  List<String> grants(long id);
+
+  @Delete("DELETE FROM sys_role_permission WHERE role_id=#{id}")
+  void clearGrants(long id);
+
+  @Insert("INSERT INTO sys_role_permission(role_id,permission_code) VALUES(#{id},#{code})")
+  void grant(long id, String code);
+
+  @Insert("INSERT INTO sys_audit(username,action,target) VALUES(#{username},#{action},#{target})")
+  void audit(String username, String action, String target);
+
+  @Select("SELECT COUNT(*) FROM sys_audit" + MATCH_LOG)
+  long countAudit(String keyword);
+
+  @Select(
+      "SELECT id,username,action,target,created_at FROM sys_audit"
+          + MATCH_LOG
+          + "ORDER BY id DESC LIMIT #{size} OFFSET #{offset}")
+  List<AuditRow> audits(String keyword, long offset, int size);
 }
