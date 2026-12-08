@@ -104,7 +104,7 @@ public class CaseService {
     @Transactional
     public Map<String,Object> create(CaseCreate req) {
         CaseKind kind = req.kind();
-        require(permission(kind,kind == CaseKind.DOWNLOAD ? "read" : "write"));
+        require(permission(kind,kind == CaseKind.DOWNLOAD ? "apply" : "write"));
         String oldOwner = "";
         Long archive = null, resource = null, directory = null, file = null;
         switch (kind) {
