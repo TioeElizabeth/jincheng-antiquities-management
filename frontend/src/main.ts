@@ -8,6 +8,8 @@ import { router } from './router'
 import { useSession } from './session'
 import App from './App.vue'
 const app = createApp(App)
-app.use(createPinia()).use(router).use(ElementPlus,{locale:zhCn}).mount('#app')
-window.addEventListener('session-expired', () => { useSession().clear(); void router.replace('/login') })
-
+app.use(createPinia()).use(router).use(ElementPlus, { locale: zhCn }).mount('#app')
+window.addEventListener('session-expired', () => {
+  useSession().clear()
+  void router.replace('/login')
+})

@@ -1,1 +1,4 @@
-<script setup lang="ts">import Dashboard from '../components/Dashboard.vue'</script><template><Dashboard overview/></template>
+<script setup lang="ts">
+import Dashboard from '../components/Dashboard.vue'
+</script>
+<template><Dashboard overview /></template>

@@ -1,17 +1,50 @@
 import { onMounted, ref, shallowRef } from 'vue'
 import { api, query, errorText, type Page } from './api'
 /** 每次搜索生成独立序号，避免慢请求覆盖新筛选条件。 */
-export function usePaged<T>(path: string, filters:()=>Record<string,unknown> = ()=>({})){
-  const rows=shallowRef<T[]>([]),total=ref(0),page=ref(1),size=ref(10),keyword=ref(''),loading=ref(false),error=ref('')
-  let sequence=0
-  async function load(){
-    const seq=++sequence
-    loading.value=true;error.value=''
-    try{const data=await api<Page<T>>(query(path,{page:page.value,size:size.value,keyword:keyword.value.trim(),...filters()}))
-      if(seq===sequence){rows.value=data.list;total.value=data.total}
-    }catch(e){if(seq===sequence){rows.value=[];total.value=0;error.value=errorText(e)}}finally{if(seq===sequence)loading.value=false}
+export function usePaged<T>(
+  path: string,
+  filters: () => Record<string, unknown> = () => ({}),
+  immediate = true,
+) {
+  const rows = shallowRef<T[]>([]),
+    total = ref(0),
+    page = ref(1),
+    size = ref(10),
+    keyword = ref(''),
+    loading = ref(false),
+    error = ref('')
+  let sequence = 0
+  async function load() {
+    const seq = ++sequence
+    loading.value = true
+    error.value = ''
+    try {
+      const data = await api<Page<T>>(
+        query(path, {
+          page: page.value,
+          size: size.value,
+          keyword: keyword.value.trim(),
+          ...filters(),
+        }),
+      )
+      if (seq === sequence) {
+        rows.value = data.list
+        total.value = data.total
+      }
+    } catch (e) {
+      if (seq === sequence) {
+        rows.value = []
+        total.value = 0
+        error.value = errorText(e)
+      }
+    } finally {
+      if (seq === sequence) loading.value = false
+    }
   }
-  function search(){page.value=1;void load()}
-  onMounted(load)
-  return {rows,total,page,size,keyword,loading,error,load,search}
+  function search() {
+    page.value = 1
+    void load()
+  }
+  if (immediate) onMounted(load)
+  return { rows, total, page, size, keyword, loading, error, load, search }
 }
