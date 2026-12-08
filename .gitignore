@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+target/
+*.log
+*.tsbuildinfo
+.idea/
+.vscode/
+.DS_Store
+uploads/
+.local/
+playwright-report/
+test-results/
