@@ -1046,11 +1046,13 @@ form .actions {
   }
   .sidebar {
     position: fixed;
+    visibility: hidden;
     transform: translateX(-101%);
     width: 240px;
     transition: transform 0.2s;
   }
   .sidebar.open {
+    visibility: visible;
     transform: translateX(0);
   }
   .scrim {
@@ -1223,5 +1225,27 @@ form .actions {
     scroll-behavior: auto !important;
     transition-duration: 0s !important;
     animation-duration: 0.01ms !important;
+  }
+}
+.roster-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.org-tree {
+  padding: 18px 12px;
+  overflow: auto;
+}
+.org-tree h2 {
+  font-size: 16px;
+  margin: 0 0 12px 8px;
+}
+@media (max-width: 900px) {
+  .roster-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .org-tree {
+    max-height: 230px;
   }
 }

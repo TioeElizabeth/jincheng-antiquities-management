@@ -7,12 +7,14 @@
     "dev": "vite",
     "check": "vue-tsc --noEmit",
     "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "format:check": "prettier --check src vite.config.ts"
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",
     "element-plus": "2.11.4",
     "pinia": "3.0.3",
+    "three": "0.187.0",
     "vue": "3.5.22",
     "vue-router": "4.5.1"
   },
@@ -20,6 +22,8 @@
     "@vitejs/plugin-vue": "6.0.1",
     "typescript": "5.9.3",
     "vite": "7.1.12",
-    "vue-tsc": "3.1.1"
+    "vue-tsc": "3.1.1",
+    "@types/three": "0.187.0",
+    "prettier": "3.6.2"
   }
 }

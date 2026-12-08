@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import {
   Collection,
   FolderOpened,
@@ -16,6 +16,9 @@ import { api, dateText, errorText } from '../api'
 import { useSession } from '../session'
 import { pages } from '../menu'
 import Architecture from './Architecture.vue'
+const Map3D = defineAsyncComponent(() => import('./Map3D.vue'))
+const CourtyardModel = defineAsyncComponent(() => import('./CourtyardModel.vue'))
+const scene = ref('map')
 import ErrorBox from './ErrorBox.vue'
 defineProps<{ overview?: boolean }>()
 type Metric = { name: string; value: number }
@@ -26,6 +29,8 @@ interface Stats {
   pendingCount: number
   byDistrict: Metric[]
   byLevel: Metric[]
+  bySeverity: Metric[]
+  byResourceType: Metric[]
   recent: { id: number; title: string; createdAt: string }[]
 }
 const session = useSession(),
@@ -61,7 +66,14 @@ const cards = [
     unit: '件',
     to: 'resources',
   },
-  { name: '隐患记录', key: 'hazardCount', icon: Warning, tone: 'clay', unit: '条', to: 'hazards' },
+  {
+    name: '未闭环隐患',
+    key: 'hazardCount',
+    icon: Warning,
+    tone: 'clay',
+    unit: '条',
+    to: 'hazards',
+  },
   { name: '待办事项', key: 'pendingCount', icon: Timer, tone: 'blue', unit: '项', to: 'messages' },
 ] as const
 const palette = ['#356d5b', '#a98b52', '#bf745a', '#7e96a1', '#a8ae82', '#93829c']
@@ -87,7 +99,8 @@ const maxDistrict = computed(() =>
   Math.max(1, ...(stats.value?.byDistrict || []).map((m) => m.value)),
 )
 function canVisit(id: string) {
-  return session.has(pages.find((p) => p.id === id)!.permission)
+  const page = pages.find((p) => p.id === id)
+  return Boolean(page && session.has(page.permission))
 }
 const day = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
@@ -104,10 +117,10 @@ const day = new Intl.DateTimeFormat('zh-CN', {
       <div class="hero-content">
         <span class="hero-label">
           <i></i>
-          {{ overview ? '数据可视化' : '晋城市 · 文化遗产保护' }}
+          {{ overview ? '数据可视化' : '晋城市 · 古名物保护' }}
         </span>
         <h1>{{ overview ? '文物资源总览' : '古名物保护工作台' }}</h1>
-        <p>{{ overview ? '按区域、保护等级查看档案分布' : '档案管理、资源编目与日常保护' }}</p>
+        <p>{{ overview ? '三维地图、区域分布与保护等级一屏总览' : '产权、数字资源与日常巡查' }}</p>
       </div>
       <div class="hero-date">
         <el-icon><Calendar /></el-icon>
@@ -143,6 +156,44 @@ const day = new Intl.DateTimeFormat('zh-CN', {
           </div>
           <div class="stat-name">{{ c.name }}</div>
         </component>
+      </div>
+      <el-tabs v-if="overview" v-model="scene" aria-label="三维展示">
+        <el-tab-pane label="区县分布" name="map">
+          <Map3D v-if="scene === 'map' && session.has('archive:read')" class="map3d-block" />
+          <el-empty v-else-if="!session.has('archive:read')" description="当前账号无档案点位权限" />
+        </el-tab-pane>
+        <el-tab-pane label="院落模型" name="courtyard">
+          <CourtyardModel v-if="scene === 'courtyard'" />
+        </el-tab-pane>
+      </el-tabs>
+      <div v-if="overview && stats" class="charts">
+        <article
+          v-for="group in [
+            { name: '在治隐患等级', rows: stats.bySeverity },
+            { name: '已上架资源类型', rows: stats.byResourceType },
+          ]"
+          :key="group.name"
+          class="panel"
+        >
+          <div class="panel-heading">
+            <h2>{{ group.name }}</h2>
+          </div>
+          <div v-if="group.rows.length" class="bars">
+            <div v-for="m in group.rows" :key="m.name" class="bar-row">
+              <span>{{ m.name }}</span>
+              <i>
+                <b
+                  :style="{
+                    width:
+                      (100 * m.value) / Math.max(...group.rows.map((row) => row.value), 1) + '%',
+                  }"
+                />
+              </i>
+              <strong>{{ m.value }}</strong>
+            </div>
+          </div>
+          <el-empty v-else description="暂无统计记录" :image-size="55" />
+        </article>
       </div>
       <div class="charts">
         <article class="panel">
@@ -210,3 +261,8 @@ const day = new Intl.DateTimeFormat('zh-CN', {
     </div>
   </div>
 </template>
+<style scoped>
+.map3d-block {
+  margin: 0 0 18px;
+}
+</style>

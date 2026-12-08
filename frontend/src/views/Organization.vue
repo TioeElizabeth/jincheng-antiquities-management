@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
-import { api, errorText } from '../api'
+import { api, query, errorText } from '../api'
+import ExportButton from '../components/ExportButton.vue'
 import { usePaged } from '../paged'
 import { useSession } from '../session'
 import PageTitle from '../components/PageTitle.vue'
@@ -16,9 +17,62 @@ interface Guardian {
   site: string
   phone: string
 }
+interface Unit {
+  district: string
+  unit: string
+  members: number
+}
+interface OrgNode {
+  key: string
+  label: string
+  district: string
+  unit: string
+  children?: OrgNode[]
+}
+const units = ref<Unit[]>([])
+const orgError = ref('')
+const selected = ref({ district: '', unit: '' })
+const tree = computed<OrgNode[]>(() => {
+  const districts = new Map<string, OrgNode>()
+  for (const row of units.value) {
+    let district = districts.get(row.district)
+    if (!district) {
+      district = {
+        key: JSON.stringify([row.district]),
+        label: row.district,
+        district: row.district,
+        unit: '',
+        children: [],
+      }
+      districts.set(row.district, district)
+    }
+    district.children!.push({
+      key: JSON.stringify([row.district, row.unit]),
+      label: row.unit + '（' + row.members + '）',
+      district: row.district,
+      unit: row.unit,
+    })
+  }
+  return [
+    { key: 'city', label: '晋城市', district: '', unit: '', children: [...districts.values()] },
+  ]
+})
+async function loadUnits() {
+  orgError.value = ''
+  try {
+    units.value = await api<Unit[]>('/organization')
+  } catch (e) {
+    orgError.value = errorText(e)
+  }
+}
+function selectNode(node: OrgNode) {
+  selected.value = { district: node.district, unit: node.unit }
+  search()
+}
+onMounted(loadUnits)
 const session = useSession(),
-  { rows, total, page, size, keyword, error, loading, load, search } =
-    usePaged<Guardian>('/guardians')
+  { rows, total, page, size, keyword, error, loading, load, search, changePage } =
+    usePaged<Guardian>('/guardians', () => selected.value)
 const blank = () => ({ id: 0, name: '', district: '', unit: '', site: '', phone: '' }),
   form = ref(blank()),
   dialog = ref(false),
@@ -37,7 +91,7 @@ async function save() {
     await api('/guardians' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', payload)
     dialog.value = false
     ElMessage.success('名册已更新')
-    await load()
+    await Promise.all([load(), loadUnits()])
   } catch (e) {
     formError.value = errorText(e)
   } finally {
@@ -56,7 +110,7 @@ async function remove(row: Guardian) {
   }
   try {
     await api('/guardians/' + row.id, 'DELETE')
-    await load()
+    await Promise.all([load(), loadUnits()])
   } catch (e) {
     ElMessage.error(errorText(e))
   }
@@ -64,6 +118,7 @@ async function remove(row: Guardian) {
 </script>
 <template>
   <PageTitle title="组织架构" description="按所属区域与单位查阅文保员及责任点位。">
+    <ExportButton :path="query('/exports/guardians', { keyword, ...selected })" name="名册" />
     <el-button
       v-if="session.has('organization:manage')"
       :icon="Plus"
@@ -73,41 +128,48 @@ async function remove(row: Guardian) {
       新增文保员
     </el-button>
   </PageTitle>
-  <section class="panel">
-    <form class="filters" @submit.prevent="search">
-      <el-input
-        v-model="keyword"
-        :prefix-icon="Search"
-        placeholder="搜索文保员或单位"
-        clearable
-        aria-label="搜索名册"
+  <div class="roster-layout">
+    <aside class="panel org-tree">
+      <h2>行政组织</h2>
+      <ErrorBox v-if="orgError" :message="orgError" @retry="loadUnits" />
+      <el-tree
+        v-else
+        :data="tree"
+        node-key="key"
+        highlight-current
+        default-expand-all
+        current-node-key="city"
+        @node-click="selectNode"
       />
-      <el-button native-type="submit">查询</el-button>
-    </form>
-    <ErrorBox v-if="error" :message="error" @retry="load" />
-    <el-table v-else v-loading="loading" :data="rows" empty-text="暂无文保员记录">
-      <el-table-column prop="name" label="姓名" />
-      <el-table-column prop="district" label="所属区域" />
-      <el-table-column prop="unit" label="所属单位" min-width="140" />
-      <el-table-column prop="site" label="责任点位" min-width="140" />
-      <el-table-column prop="phone" label="联系电话" min-width="125" />
-      <el-table-column v-if="session.has('organization:manage')" label="操作" width="115">
-        <template #default="{ row }">
-          <el-button link type="primary" @click="edit(row)">编辑</el-button>
-          <el-button link type="danger" @click="remove(row)">移除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-    <Paging
-      :page="page"
-      :size="size"
-      :total="total"
-      @change="
-        page = $event
-        load()
-      "
-    />
-  </section>
+    </aside>
+    <section class="panel">
+      <form class="filters" @submit.prevent="search">
+        <el-input
+          v-model="keyword"
+          :prefix-icon="Search"
+          placeholder="搜索文保员或单位"
+          clearable
+          aria-label="搜索名册"
+        />
+        <el-button native-type="submit">查询</el-button>
+      </form>
+      <ErrorBox v-if="error" :message="error" @retry="load" />
+      <el-table v-else v-loading="loading" :data="rows" empty-text="暂无文保员记录">
+        <el-table-column prop="name" label="姓名" />
+        <el-table-column prop="district" label="所属区域" />
+        <el-table-column prop="unit" label="所属单位" min-width="140" />
+        <el-table-column prop="site" label="责任点位" min-width="140" />
+        <el-table-column prop="phone" label="联系电话" min-width="125" />
+        <el-table-column v-if="session.has('organization:manage')" label="操作" width="115">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="edit(row)">编辑</el-button>
+            <el-button link type="danger" @click="remove(row)">移除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <Paging :page="page" :size="size" :total="total" @change="changePage" />
+    </section>
+  </div>
   <el-dialog v-model="dialog" :title="form.id ? '编辑文保员' : '新增文保员'" width="480px">
     <form class="stack" @submit.prevent="save">
       <label>

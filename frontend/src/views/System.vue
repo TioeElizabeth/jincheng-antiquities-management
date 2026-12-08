@@ -44,7 +44,7 @@ const roleList = ref<Role[]>([]),
   permissions = ref<Permission[]>([]),
   roleError = ref(''),
   roleLoading = ref(false)
-const { rows, total, page, size, keyword, error, loading, load, search } = usePaged<
+const { rows, total, page, size, keyword, error, loading, load, search, changePage } = usePaged<
   Account | Audit
 >('/system/' + id, () => ({}), !roles)
 async function loadRoles() {
@@ -206,15 +206,7 @@ async function save() {
         </el-table-column>
       </template>
     </el-table>
-    <Paging
-      :page="page"
-      :size="size"
-      :total="total"
-      @change="
-        page = $event
-        load()
-      "
-    />
+    <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
   <el-dialog
     :model-value="!!mode"

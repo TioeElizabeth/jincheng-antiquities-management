@@ -47,7 +47,7 @@ async function submit() {
           <br />
           管理工作台
         </h1>
-        <p>档案 · 产权 · 数字资源 · 保护巡查</p>
+        <p>产权 · 数字资源 · 隐患巡查 · 组织协同</p>
       </div>
       <Architecture />
     </section>

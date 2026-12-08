@@ -1,28 +1,32 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
-import { api, errorText, dateText, type Archive, type Category } from '../api'
+import { api, query, errorText, dateText, type Archive, type Category } from '../api'
+import ExportButton from '../components/ExportButton.vue'
 import { usePaged } from '../paged'
 import { useSession } from '../session'
 import PageTitle from '../components/PageTitle.vue'
 import ErrorBox from '../components/ErrorBox.vue'
 import Paging from '../components/Paging.vue'
-const session = useSession(),
-  route = useRoute(),
-  property = route.path === '/property'
-const categories = ref<Category[]>([]),
-  categoryId = ref<number>(),
-  level = ref(''),
-  district = ref('')
-const { rows, total, page, size, keyword, error, loading, load, search } = usePaged<Archive>(
-  '/archives',
-  () => ({ level: level.value, district: district.value, categoryId: categoryId.value }),
-)
-const levels = ['国家级', '省级', '市级', '县级', '未定级'],
-  districts = ['城区', '泽州县', '高平市', '阳城县', '陵川县', '沁水县']
+
+const property = useRoute().path === '/property'
+const categoryId = ref<number>()
+const session = useSession()
+const levels = ['国保', '省保', '市县保', '未定级']
+const districts = ['城区', '泽州县', '高平市', '阳城县', '陵川县', '沁水县']
+const level = ref('')
+const district = ref('')
+const categories = ref<Category[]>([])
 const catError = ref('')
+const { rows, total, page, size, keyword, error, loading, load, search, changePage } =
+  usePaged<Archive>('/archives', () => ({
+    level: level.value,
+    district: district.value,
+    categoryId: categoryId.value,
+  }))
+
 async function loadCats() {
   try {
     categories.value = await api<Category[]>('/categories')
@@ -32,6 +36,7 @@ async function loadCats() {
   }
 }
 onMounted(loadCats)
+
 const dialog = ref(false),
   detail = ref<Archive>(),
   editId = ref<number>(),
@@ -40,22 +45,29 @@ const dialog = ref(false),
 const blank = () => ({
   code: '',
   name: '',
-  categoryId: undefined as number | undefined,
+  categoryId: categories.value[0]?.id as number | undefined,
   district: '',
   location: '',
   level: '',
   ownerUnit: '',
-  ownership: '',
-  ownershipStatus: '',
+  ownership: '集体',
+  ownershipStatus: '权属清晰',
   area: 0,
   description: '',
+  longitude: undefined as number | undefined,
+  latitude: undefined as number | undefined,
   version: undefined as number | undefined,
 })
 const form = ref(blank())
-const title = computed(() => (property ? '产权台账' : '古名物档案'))
 function edit(row?: Archive) {
   editId.value = row?.id
-  form.value = row ? { ...row } : { ...blank() }
+  form.value = {
+    ...blank(),
+    ...row,
+    longitude: row?.longitude ?? undefined,
+    latitude: row?.latitude ?? undefined,
+  }
+  if (!form.value.categoryId) form.value.categoryId = categories.value[0]?.id
   formError.value = ''
   dialog.value = true
 }
@@ -84,9 +96,9 @@ async function save() {
       code,
       name,
       categoryId,
-      district,
+      district: d,
       location,
-      level,
+      level: l,
       ownerUnit,
       ownership,
       ownershipStatus,
@@ -101,15 +113,18 @@ async function save() {
         code,
         name,
         categoryId,
-        district,
+        district: d,
         location,
-        level,
+        level: l,
         ownerUnit,
         ownership,
         ownershipStatus,
         area,
         description,
         version,
+        longitude: form.value.longitude,
+        latitude: form.value.latitude,
+        updateCoordinates: true,
       },
     )
     dialog.value = false
@@ -124,15 +139,14 @@ async function save() {
 </script>
 <template>
   <PageTitle
-    :title="title"
+    :title="property ? '产权台账' : '古名物档案'"
     :description="
-      property
-        ? '查看权属单位、产权性质与登记状态。'
-        : '检索古名物档案，维护保护级别、所在地与权属信息。'
+      property ? '查看权属单位、产权性质和登记状态。' : '按名称、位置、区县与保护级别查阅档案。'
     "
   >
+    <ExportButton :path="query('/exports/archives', { keyword, level, district })" name="台账" />
     <el-button v-if="session.has('archive:write')" type="primary" :icon="Plus" @click="edit()">
-      新增档案
+      {{ property ? '新增产权记录' : '新增档案' }}
     </el-button>
   </PageTitle>
   <ErrorBox v-if="catError" :message="catError" @retry="loadCats" />
@@ -141,14 +155,15 @@ async function save() {
       <el-input
         v-model="keyword"
         :prefix-icon="Search"
-        placeholder="搜索名称、编号或位置"
+        :placeholder="property ? '搜索名称、位置或权属单位' : '搜索名称、编号或位置'"
         clearable
-        aria-label="搜索档案"
+        aria-label="搜索产权记录"
       />
       <el-select
+        v-if="!property"
         v-model="categoryId"
-        placeholder="全部分类"
         clearable
+        placeholder="全部分类"
         aria-label="档案分类"
         @change="search"
       >
@@ -175,29 +190,34 @@ async function save() {
       <el-button native-type="submit">查询</el-button>
     </form>
     <ErrorBox v-if="error" :message="error" @retry="load" />
-    <el-table v-else v-loading="loading" :data="rows" empty-text="暂无匹配档案" row-key="id">
-      <el-table-column prop="code" label="档案编号" min-width="115" />
-      <el-table-column label="古名物名称" min-width="160">
+    <el-table v-else v-loading="loading" :data="rows" empty-text="暂无匹配的产权记录" row-key="id">
+      <el-table-column v-if="!property" prop="code" label="档案编号" min-width="140" />
+      <el-table-column v-if="!property" prop="categoryName" label="档案分类" min-width="90" />
+      <el-table-column label="名称" min-width="180">
         <template #default="{ row }">
           <button class="text-link" @click="inspect(row.id)">{{ row.name }}</button>
         </template>
       </el-table-column>
-      <el-table-column
-        :prop="property ? 'ownerUnit' : 'categoryName'"
-        :label="property ? '权属单位' : '档案分类'"
-        min-width="110"
-      />
-      <el-table-column prop="district" label="区县" min-width="86" />
-      <el-table-column label="保护级别" min-width="95">
+      <el-table-column label="保护级别" width="96">
         <template #default="{ row }">
           <span class="tag">{{ row.level }}</span>
         </template>
       </el-table-column>
-      <el-table-column
-        :prop="property ? 'ownership' : 'ownershipStatus'"
-        :label="property ? '产权性质' : '权属状态'"
-        min-width="100"
-      />
+      <el-table-column prop="location" label="位置" min-width="170" show-overflow-tooltip />
+      <el-table-column prop="ownerUnit" label="产权单位" min-width="150" show-overflow-tooltip />
+      <el-table-column prop="ownership" label="性质" width="82" />
+      <el-table-column label="权属状态" width="104">
+        <template #default="{ row }">
+          <span class="tag" :class="row.ownershipStatus === '权属清晰' ? '' : 'pending'">
+            {{ row.ownershipStatus }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="面积（㎡）" width="104">
+        <template #default="{ row }">
+          {{ row.area ? Number(row.area).toLocaleString() : '—' }}
+        </template>
+      </el-table-column>
       <el-table-column fixed="right" label="操作" width="112">
         <template #default="{ row }">
           <el-button link type="primary" @click="inspect(row.id)">详情</el-button>
@@ -205,17 +225,13 @@ async function save() {
         </template>
       </el-table-column>
     </el-table>
-    <Paging
-      :page="page"
-      :size="size"
-      :total="total"
-      @change="
-        page = $event
-        load()
-      "
-    />
+    <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
-  <el-drawer :model-value="!!detail" title="档案详情" @close="detail = undefined">
+  <el-drawer
+    :model-value="!!detail"
+    :title="property ? '产权详情' : '档案详情'"
+    @close="detail = undefined"
+  >
     <template v-if="detail">
       <div class="record-hero">
         <span class="tag">{{ detail.level }}</span>
@@ -228,17 +244,19 @@ async function save() {
             ['档案分类', detail.categoryName],
             ['区县', detail.district],
             ['所在位置', detail.location],
-            ['权属单位', detail.ownerUnit],
+            ['产权单位', detail.ownerUnit],
             ['产权性质', detail.ownership],
             ['权属状态', detail.ownershipStatus],
             ['占地面积（㎡）', detail.area],
+            ['经度', detail.longitude],
+            ['纬度', detail.latitude],
             ['档案描述', detail.description],
             ['更新时间', dateText(detail.updatedAt)],
           ]"
           :key="String(k)"
         >
           <dt>{{ k }}</dt>
-          <dd>{{ v || '—' }}</dd>
+          <dd>{{ v ?? '—' }}</dd>
         </template>
       </dl>
     </template>
@@ -281,7 +299,7 @@ async function save() {
         <el-input v-model="form.location" required maxlength="200" />
       </label>
       <label>
-        权属单位
+        产权单位
         <el-input v-model="form.ownerUnit" required maxlength="120" />
       </label>
       <label>
@@ -300,6 +318,26 @@ async function save() {
         占地面积（㎡）
         <el-input-number v-model="form.area" :min="0" :precision="2" />
       </label>
+      <label>
+        经度（WGS84）
+        <el-input-number
+          v-model="form.longitude"
+          :min="-180"
+          :max="180"
+          :step="0.001"
+          :precision="6"
+        />
+      </label>
+      <label>
+        纬度（WGS84）
+        <el-input-number
+          v-model="form.latitude"
+          :min="-90"
+          :max="90"
+          :step="0.001"
+          :precision="6"
+        />
+      </label>
       <label class="full">
         档案描述
         <el-input type="textarea" v-model="form.description" :rows="3" maxlength="2000" />
@@ -307,7 +345,9 @@ async function save() {
       <el-alert v-if="formError" class="full" type="error" :title="formError" :closable="false" />
       <div class="actions full">
         <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="busy" native-type="submit">保存档案</el-button>
+        <el-button type="primary" :loading="busy" native-type="submit">
+          {{ property ? '保存产权记录' : '保存档案' }}
+        </el-button>
       </div>
     </form>
   </el-dialog>

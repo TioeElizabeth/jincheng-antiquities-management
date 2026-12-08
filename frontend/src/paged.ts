@@ -41,10 +41,13 @@ export function usePaged<T>(
       if (seq === sequence) loading.value = false
     }
   }
-  function search() {
-    page.value = 1
+  function changePage(next: number) {
+    page.value = next
     void load()
   }
+  function search() {
+    changePage(1)
+  }
   if (immediate) onMounted(load)
-  return { rows, total, page, size, keyword, loading, error, load, search }
+  return { rows, total, page, size, keyword, loading, error, load, search, changePage }
 }

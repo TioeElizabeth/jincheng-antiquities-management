@@ -6,13 +6,24 @@ import { api, dateText, errorText } from '../api'
 import PageTitle from '../components/PageTitle.vue'
 import Paging from '../components/Paging.vue'
 import ErrorBox from '../components/ErrorBox.vue'
+import { useSession } from '../session'
+const session = useSession()
 interface Message {
   id: number
   title: string
   createdAt: string
   isRead: boolean
+  caseId?: number
+  kind?: string
 }
-const { rows, total, page, size, error, loading, load } = usePaged<Message>('/messages')
+function target(item: Message) {
+  if (!item.caseId) return
+  const digital = item.kind === 'DOWNLOAD' || item.kind === 'RESOURCE'
+  if (!session.has(digital ? 'resource:read' : 'workflow:read')) return
+  const path = digital ? '/resources' : item.kind === 'HAZARD' ? '/hazards' : '/changes'
+  return { path, query: { caseId: item.caseId } }
+}
+const { rows, total, page, size, error, loading, load, changePage } = usePaged<Message>('/messages')
 async function read(id?: number) {
   try {
     await api('/messages/' + (id ? id + '/read' : 'read-all'), 'POST')
@@ -38,19 +49,12 @@ async function read(id?: number) {
           <b>{{ r.title }}</b>
           <small>{{ dateText(r.createdAt) }}</small>
         </div>
+        <router-link v-if="target(r)" :to="target(r)!" class="text-link">查看事项</router-link>
         <el-button v-if="!r.isRead" link type="primary" @click="read(r.id)">标为已读</el-button>
         <span v-else class="muted">已读</span>
       </li>
     </ul>
     <el-empty v-else description="暂无消息" />
-    <Paging
-      :page="page"
-      :size="size"
-      :total="total"
-      @change="
-        page = $event
-        load()
-      "
-    />
+    <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
 </template>

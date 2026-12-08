@@ -28,7 +28,7 @@ const nav = computed(() =>
 )
 const active = computed(() => pages.find((p) => '/' + p.id === route.path))
 const group = computed(() => groups.find((g) => g.pages.some((p) => p.id === active.value?.id)))
-const opened = ref<string[]>(['工作空间', '古名物档案']),
+const opened = ref<string[]>(['工作台', '古名物档案']),
   mobile = ref(false),
   pwd = ref(false),
   oldPassword = ref(''),
@@ -124,7 +124,7 @@ function command(c: string) {
       </nav>
       <div class="side-foot">
         <el-icon><Collection /></el-icon>
-        晋城市 · 古名物保护档案
+        晋城市 · 古名物数字化保护
       </div>
     </aside>
     <div class="main-area">

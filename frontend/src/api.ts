@@ -24,6 +24,8 @@ export interface Archive {
   code: string
   name: string
   categoryId: number
+  longitude?: number
+  latitude?: number
   categoryName: string
   district: string
   location: string
@@ -49,12 +51,18 @@ export interface Case {
   title: string
   archiveId: number
   archiveName: string
+  archiveLevel?: string
   category: string
   severity: string
   description: string
   oldOwner: string
   newOwner: string
   directoryId: number
+  directoryName?: string
+  fileName?: string
+  fileSize?: number
+  resourceName?: string
+  part?: string
   fileId: number
   resourceId: number
   creatorId: number
@@ -63,7 +71,16 @@ export interface Case {
   createdAt: string
   updatedAt: string
   lastReviewerId?: number
-  history?: { action: string; note: string; createdAt: string; actorName: string }[]
+  history?: {
+    id: number
+    action: string
+    note: string
+    resultText?: string
+    fileId?: number
+    createdAt: string
+    actorName: string
+  }[]
+  downloads?: { createdAt: string; actorName: string }[]
 }
 export const tokenKey = 'jincheng.session'
 export function query(path: string, params: Record<string, unknown>) {

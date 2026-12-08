@@ -18,6 +18,20 @@ const rows = ref<Category[]>([]),
   formError = ref('')
 const form = ref({ id: 0, name: '', description: '', parentId: undefined as number | undefined })
 const manage = computed(() => session.has('category:manage'))
+type DirectoryNode = Category & { children: DirectoryNode[] }
+const catalog = computed(() => {
+  if (!directories) return rows.value
+  const nodes = new Map<number, DirectoryNode>(
+    rows.value.map((row) => [row.id, { ...row, children: [] }]),
+  )
+  const roots: DirectoryNode[] = []
+  for (const node of nodes.values()) {
+    const parent = node.parentId && nodes.get(node.parentId)
+    if (parent) parent.children.push(node)
+    else roots.push(node)
+  }
+  return roots
+})
 async function load() {
   loading.value = true
   error.value = ''
@@ -71,7 +85,14 @@ async function save() {
   </PageTitle>
   <section class="panel">
     <ErrorBox v-if="error" :message="error" @retry="load" />
-    <el-table v-else v-loading="loading" :data="rows" empty-text="暂无记录">
+    <el-table
+      v-else
+      v-loading="loading"
+      :data="catalog"
+      row-key="id"
+      default-expand-all
+      empty-text="暂无记录"
+    >
       <el-table-column label="名称" min-width="160">
         <template #default="{ row }">
           <span class="cell-icon">
@@ -86,9 +107,16 @@ async function save() {
         </template>
       </el-table-column>
       <el-table-column prop="description" label="说明" min-width="180" />
-      <el-table-column v-if="manage" label="操作" width="90">
+      <el-table-column v-if="manage || directories" label="操作" width="160">
         <template #default="{ row }">
-          <el-button link type="primary" @click="edit(row)">编辑</el-button>
+          <router-link
+            v-if="directories"
+            :to="{ path: '/resources', query: { directoryId: row.id } }"
+            class="text-link"
+          >
+            查看资源
+          </router-link>
+          <el-button v-if="manage" link type="primary" @click="edit(row)">编辑</el-button>
         </template>
       </el-table-column>
     </el-table>
