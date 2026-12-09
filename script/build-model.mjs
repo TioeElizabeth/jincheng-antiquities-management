@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 
 // 自建教学院落，米为单位，Y 轴向上。建筑共享几何与材质，不依赖外部纹理或字体。
 const document = {
-  asset: { version: '2.0', generator: '晋城古名物管理系统 · 参数化院落' },
+  asset: { version: '2.0', generator: '晋城古名居管理系统 · 参数化院落' },
   scene: 0,
   scenes: [{ name: '松风院 · 虚构示意', nodes: [] }],
   nodes: [],
@@ -243,7 +243,9 @@ header.writeUInt32LE(padded.length, 12)
 header.write('JSON', 16)
 binHeader.writeUInt32LE(byteLength)
 binHeader.write('BIN\0', 4)
-const output = fileURLToPath(new URL('../frontend/public/models/courtyard.glb', import.meta.url))
+const output = fileURLToPath(
+  new URL('../yudao-ui/yudao-ui-admin-vue3/public/models/courtyard.glb', import.meta.url),
+)
 mkdirSync(dirname(output), { recursive: true })
 writeFileSync(output, Buffer.concat([header, padded, binHeader, ...chunks]))
 console.log('院落模型已生成，共 ' + document.nodes.length + ' 个构件节点')

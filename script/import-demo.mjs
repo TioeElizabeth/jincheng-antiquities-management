@@ -1,12 +1,14 @@
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 // 演示数据与业务迁移分别运行。采用同一连接导入演示批次、二进制模型与完成标记。
-const model = readFileSync(new URL('../frontend/public/models/courtyard.glb', import.meta.url))
+const model = readFileSync(
+  new URL('../yudao-ui/yudao-ui-admin-vue3/public/models/courtyard.glb', import.meta.url),
+)
 const sql =
   "SET @courtyard_glb=FROM_BASE64('" +
   model.toString('base64') +
   "');\n" +
-  readFileSync(new URL('./demo.sql', import.meta.url), 'utf8')
+  readFileSync(new URL('../sql/mysql/demo.sql', import.meta.url), 'utf8')
 const useLocal = Boolean(process.env.MYSQL_CLIENT)
 const args = useLocal
   ? [

@@ -1,13 +1,15 @@
-# 晋城古名物管理系统
+# 晋城古名居管理系统
 
-面向古名物保护工作的中文管理后台。工作台汇总档案、已上架资源、未闭环隐患、本人待办和近期操作。业务人员可以登记产权变更、挂接数字资源、审核下载申请，从隐患上报跟踪到整改验收。菜单与原型的逐项对应见 [菜单与功能](docs/menu.md)。
+面向古名居保护工作的中文管理后台。工作台汇总档案、已上架资源、未闭环隐患、本人待办和近期操作。业务人员可以登记产权变更、挂接数字资源、审核下载申请，从隐患上报跟踪到整改验收。菜单与原型的逐项对应见 [菜单与功能](docs/menu.md)。
+
+模块、包和前端目录见[工程结构](docs/structure.md)。
 
 ## 本地启动
 
 准备 Docker Engine（或 Docker Desktop）、Compose v2 和 Node.js 22。以下命令从仓库根目录执行。
 
 ```sh
-node scripts/init-env.mjs
+node script/init-env.mjs
 docker compose up -d --build
 docker compose logs -f api
 ```
@@ -19,10 +21,10 @@ docker compose logs -f api
 ### 导入演示数据
 
 ```sh
-node scripts/import-demo.mjs
+node script/import-demo.mjs
 ```
 
-脚本通过 Compose 的 MySQL 容器执行 `scripts/demo.sql`。演示数据含六份 `DEMO-JC-` 档案、一份原创 GLB 院落模型、一份可下载的原创文本、一条隐患、一位虚构文保员以及消息；数据名称带「演示」。重复导入保留已有修改。正式业务库只需运行 Flyway 迁移。
+脚本通过 Compose 的 MySQL 容器执行 `sql/mysql/demo.sql`。演示数据含六份 `DEMO-JC-` 档案、一份原创 GLB 院落模型、一份可下载的原创文本、一条隐患、一位虚构文保员以及消息；数据名称带「演示」。重复导入保留已有修改。正式业务库只需运行 Flyway 迁移。
 
 ### 角色与业务范围
 
@@ -47,9 +49,9 @@ node scripts/import-demo.mjs
 
 在“文物可视化 → 文物资源总览”切换“区县分布”和“院落模型”。区县分布读取当前档案的 WGS84 坐标；档案编辑后刷新总览即可显示新位置。缺坐标的记录仍可在档案列表查询。地图支持旋转、缩放、点选，也可使用键盘选择档案。底图保留 2017 年的来源时间。
 
-松风院是为演示制作的虚构院落。其 211 个节点包含正房、东西厢房、门房、柱础、木窗、屋脊与铺地；未使用实地测绘数据。公开演示模型可直接下载。业务系统内的资源文件按提交、审核与申请授权流程分发。运行 `node scripts/build-model.mjs` 可按相同参数重建 GLB。[模型文件](frontend/public/models/courtyard.glb) · [生成源代码](scripts/build-model.mjs)
+松风院是为演示制作的虚构院落。其 211 个节点包含正房、东西厢房、门房、柱础、木窗、屋脊与铺地；未使用实地测绘数据。公开演示模型可直接下载。业务系统内的资源文件按提交、审核与申请授权流程分发。运行 `node script/build-model.mjs` 可按相同参数重建 GLB。[模型文件](yudao-ui/yudao-ui-admin-vue3/public/models/courtyard.glb) · [生成源代码](script/build-model.mjs)
 
-区县几何使用 geoBoundaries gbOpen CHN ADM3 的六区县子集，由 Lee Beryman 与 OpenStreetMap 贡献者提供，按 ODbL 1.0 分发。原始快照、许可、处理范围和数据署名见[边界数据说明](frontend/public/geo/ATTRIBUTION.txt)。本项目其余原创代码、文档和模型使用 MIT。
+区县几何使用 geoBoundaries gbOpen CHN ADM3 的六区县子集，由 Lee Beryman 与 OpenStreetMap 贡献者提供，按 ODbL 1.0 分发。原始快照、许可、处理范围和数据署名见[边界数据说明](yudao-ui/yudao-ui-admin-vue3/public/geo/ATTRIBUTION.txt)。本项目其余原创代码、文档和模型使用 MIT。
 
 ## 组件、版本与接口
 
@@ -57,7 +59,7 @@ node scripts/import-demo.mjs
 | --- | --- |
 | Java 17、Spring Boot 3.4.13、Spring Security | Maven 构建。Bean Validation 校验请求，BCrypt 保存密码，服务端校验功能权限与记录归属。 |
 | MySQL 8.4、MyBatis Spring Boot 3.0.4、Spring JDBC | MyBatis 映射系统管理数据，业务 DAL 使用参数绑定和 Spring JDBC。MySQL 持久化档案、流程、文件、账号、RBAC、消息与审计。 |
-| Flyway | 启动时顺序执行 `backend/src/main/resources/db/migration` 下的迁移，状态保存在 `flyway_schema_history`。 |
+| Flyway | 启动时顺序执行 `yudao-server/src/main/resources/db/migration` 下的迁移，状态保存在 `flyway_schema_history`。 |
 | Redis 7.4 | 所有实例共享有时限的会话与权限缓存。数据库承担持久授权。 |
 | Vue 3.5、TypeScript 5.9、Vite 7.1、Vue Router 4.5、Pinia 3、Element Plus 2.11 | 单页工作台；Vite 开发代理或 Nginx 将同源 `/api/` 请求转发到后端，路由和按钮使用登录身份返回的权限。精确版本见 npm 锁文件。 |
 
@@ -74,22 +76,22 @@ node scripts/import-demo.mjs
 ## 测试
 
 ```sh
-mvn -B -f backend/pom.xml verify
-cd frontend
+mvn -B -f pom.xml verify
+cd yudao-ui/yudao-ui-admin-vue3
 npm ci
 npm run check
 npm run format:check
 npm run build
-cd ..
+cd ../..
 ```
 
 在**独立验收库**执行以下命令。验收会创建带批次号的角色、账号、业务记录并保留审计，浏览器测试会修改一份演示档案的说明。请确保环境中的 `ADMIN_PASSWORD` 是该验收库当前的管理员密码。
 
 ```sh
 docker compose --profile cluster up -d --build
-node scripts/import-demo.mjs
-node --env-file=.env scripts/verify-cluster.mjs
-node --env-file=.env scripts/verify-workflows.mjs
+node script/import-demo.mjs
+node --env-file=.env script/verify-cluster.mjs
+node --env-file=.env script/verify-workflows.mjs
 cd verification
 npm ci
 npx playwright install chromium
@@ -106,11 +108,11 @@ cd ..
 创建独立的 UTF-8 数据库、仅有该库权限的数据库账号和带密码的 Redis。Java 进程读取环境变量；`DB_URL` 为完整 JDBC URL，`DB_USER`、`DB_PASSWORD` 为数据库账号，`REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 为 Redis 连接，`SERVER_PORT` 默认为 8080。将这些值和初始化账号配置写入本地 `.env`。开发机回环连接可以使用 `jdbc:mysql://127.0.0.1:3306/heritage?allowPublicKeyRetrieval=true&sslMode=DISABLED`。
 
 ```sh
-mvn -B -f backend/pom.xml package
-node --env-file=.env scripts/start-api.mjs
+mvn -B -f pom.xml package
+node --env-file=.env script/start-api.mjs
 ```
 
-在另一个终端运行 `node --env-file=.env scripts/start-api.mjs 8081` 可启动第二个实例。在 `frontend` 目录运行 `npm ci`、`npm run dev`，打开 Vite 输出的地址。开发代理默认连接 `http://127.0.0.1:8080`，可通过 `VITE_API_PROXY` 指定目标。本机 MySQL 可在客户端中用 `SOURCE scripts/demo.sql` 导入演示数据，或用 UTF-8 二进制重定向将整份脚本送入同一连接。
+在另一个终端运行 `node --env-file=.env script/start-api.mjs 8081` 可启动第二个实例。在 `yudao-ui/yudao-ui-admin-vue3` 目录运行 `npm ci`、`npm run dev`，打开 Vite 输出的地址。开发代理默认连接 `http://127.0.0.1:8080`，可通过 `VITE_API_PROXY` 指定目标。本机 MySQL 通过环境变量 MYSQL_CLIENT、MYSQL_HOST、MYSQL_PORT、MYSQL_DATABASE、DB_USER、DB_PASSWORD 指定客户端与独立演示库，再执行 `node script/import-demo.mjs`。导入器会读取真实 GLB，与 SQL 放入同一连接。
 
 ## 部署与维护
 

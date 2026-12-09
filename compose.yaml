@@ -45,7 +45,9 @@ services:
       retries: 20
   api:
     <<: *backend
-    build: ./backend
+    build:
+      context: .
+      dockerfile: yudao-server/Dockerfile
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
   peer:
     <<: *backend
@@ -53,7 +55,7 @@ services:
     profiles: ["cluster"]
     ports: ["127.0.0.1:${PEER_PORT:-8081}:8080"]
   web:
-    build: ./frontend
+    build: ./yudao-ui/yudao-ui-admin-vue3
     restart: unless-stopped
     depends_on: [api]
     ports: ["127.0.0.1:${WEB_PORT:-8090}:80"]

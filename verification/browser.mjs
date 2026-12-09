@@ -17,6 +17,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(origin + '/archives')
+  assert.equal(await page.title(), '晋城古名居管理系统')
   await page.locator('#login-user').fill(process.env.ADMIN_USERNAME || 'admin')
   await page.locator('#login-pass').fill(process.env.ADMIN_PASSWORD)
   await page.getByRole('button', { name: '登录工作台' }).click()
@@ -86,7 +87,7 @@ try {
   console.log('通过：真实点位选择、WebGL 院落渲染与 GLB 文件检查。')
   await verifyPermissions(page, browser, origin)
   await page.goto(origin + '/home')
-  await page.getByRole('heading', { name: '古名物保护工作台' }).waitFor()
+  await page.getByRole('heading', { name: '古名居保护工作台' }).waitFor()
   await page.waitForLoadState('networkidle')
   if (process.env.EVIDENCE_DIR) {
     await mkdir(process.env.EVIDENCE_DIR, { recursive: true })

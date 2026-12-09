@@ -51,7 +51,7 @@ export async function verifyPermissions(admin, browser, origin) {
     await guest.goto(origin + '/archives')
     await guest.getByText('暂无访问权限', { exact: true }).waitFor()
     await guest.goto(origin + '/home')
-    await guest.getByRole('heading', { name: '古名物保护工作台' }).waitFor()
+    await guest.getByRole('heading', { name: '古名居保护工作台' }).waitFor()
   } finally {
     await admin.goto(origin + '/users')
     await admin.getByPlaceholder('搜索用户名或姓名').fill(username)
