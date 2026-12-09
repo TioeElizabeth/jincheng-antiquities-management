@@ -55,7 +55,9 @@ function picked(event: Event) {
     </el-avatar>
     <div class="avatar-actions">
       <el-button size="small" :icon="Plus" @click="choose">选择头像</el-button>
-      <el-button v-if="props.modelValue" size="small" :icon="Delete" @click="remove">移除</el-button>
+      <el-button v-if="props.modelValue" size="small" :icon="Delete" @click="remove">
+        移除
+      </el-button>
       <small>JPG / PNG，自动裁切为 160×160，最大 2 MiB</small>
     </div>
     <input ref="input" type="file" accept="image/*" hidden @change="picked" />

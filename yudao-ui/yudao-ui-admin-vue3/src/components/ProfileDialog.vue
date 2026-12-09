@@ -62,9 +62,7 @@ async function save() {
     destroy-on-close
     @close="emit('update:modelValue', false)"
   >
-    <p class="profile-meta">
-      {{ session.user?.username }} · {{ session.user?.roleName }}
-    </p>
+    <p class="profile-meta">{{ session.user?.username }} · {{ session.user?.roleName }}</p>
     <form class="stack" @submit.prevent="save">
       <AvatarUpload v-model="form.avatar" />
       <div class="form-grid">

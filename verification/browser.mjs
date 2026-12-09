@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { verifyPermissions } from './permissions.mjs'
+import { verifyHazardReview } from './hazard-review.mjs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -85,6 +86,7 @@ try {
       .screenshot({ path: join(process.env.EVIDENCE_DIR, 'courtyard.png') })
   }
   console.log('通过：真实点位选择、WebGL 院落渲染与 GLB 文件检查。')
+  await verifyHazardReview(page, browser, origin)
   await verifyPermissions(page, browser, origin)
   await page.goto(origin + '/home')
   await page.getByRole('heading', { name: '古名居保护工作台' }).waitFor()

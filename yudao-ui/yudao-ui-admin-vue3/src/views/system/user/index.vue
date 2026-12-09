@@ -47,9 +47,7 @@ const accountBlank = () => ({
 const account = ref(accountBlank())
 
 function editUser(row?: Account, reset = false) {
-  account.value = row
-    ? { ...row, password: '' }
-    : accountBlank()
+  account.value = row ? { ...row, password: '' } : accountBlank()
   formError.value = ''
   mode.value = reset ? 'reset' : 'account'
 }

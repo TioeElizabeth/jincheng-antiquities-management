@@ -203,6 +203,7 @@ try {
   await post(viewer, '/cases', request, 403)
   await api(viewer, '/cases/' + resource.id + '/attachment', { status: 403 })
   const grant = await post(writer, '/cases', request)
+  await act(writer, grant.id, 'APPROVE', 403)
   const download = '/cases/' + grant.id + '/download'
   await api(writer, download, { status: 403 })
   await act(checker, grant.id, 'APPROVE')
@@ -215,7 +216,25 @@ try {
     '/cases?kind=DOWNLOAD&mine=true&status=' + encodeURIComponent('待审核,已通过'),
   )
   assert.ok(grants.list.some((item) => item.id === grant.id))
-  console.log('通过：文件挂接、资源审核、下载申请、本人授权检查、下载内容校对')
+  const adminGrant = await post(admin, '/cases', { ...request, title: name('管理员本人下载') })
+  const adminDetail = await api(admin, '/cases/' + adminGrant.id)
+  assert.deepEqual(adminDetail.availableActions, ['APPROVE', 'REJECT'])
+  const queue = await api(
+    admin,
+    '/cases?kind=DOWNLOAD&keyword=' + encodeURIComponent(adminGrant.title),
+  )
+  assert.ok(queue.list.find((row) => row.id === adminGrant.id).availableActions.includes('APPROVE'))
+  assert.equal((await act(admin, adminGrant.id, 'APPROVE')).status, '已通过')
+  assert.equal(
+    await api(admin, '/cases/' + adminGrant.id + '/download', { binary: true }),
+    original,
+  )
+  const audits = await api(
+    admin,
+    '/system/audits?keyword=' + encodeURIComponent('DOWNLOAD #' + adminGrant.id),
+  )
+  assert.ok(audits.list.some((row) => row.action === '系统管理员自审下载申请 · 已通过'))
+  console.log('通过：文件挂接、普通账号自审拒绝、系统管理员自审下载、审计与下载内容校对')
 
   const guardian = await post(admin, '/guardians', {
     name: name('巡查员'),
