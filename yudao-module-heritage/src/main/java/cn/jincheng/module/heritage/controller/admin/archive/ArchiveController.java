@@ -43,6 +43,12 @@ public class ArchiveController {
     return CommonResult.ok(archives.points());
   }
 
+  @GetMapping("/archives/next-code")
+  @PreAuthorize("hasAuthority('archive:write')")
+  public CommonResult<String> nextCode() {
+    return CommonResult.ok(archives.nextCode());
+  }
+
   @GetMapping("/archives/{id}")
   @PreAuthorize("hasAuthority('archive:read')")
   public CommonResult<ArchiveRespVO> detail(@PathVariable long id) {

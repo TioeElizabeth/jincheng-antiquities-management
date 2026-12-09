@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { getArchive, getCategories } from '@/api/heritage/archive'
+import {
+  getArchive,
+  getArchiveNames,
+  getCategories,
+  getNextArchiveCode,
+} from '@/api/heritage/archive'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -61,7 +66,7 @@ const blank = () => ({
   version: undefined as number | undefined,
 })
 const form = ref(blank())
-function edit(row?: Archive) {
+async function edit(row?: Archive) {
   editId.value = row?.id
   form.value = {
     ...blank(),
@@ -72,6 +77,29 @@ function edit(row?: Archive) {
   if (!form.value.categoryId) form.value.categoryId = categories.value[0]?.id
   formError.value = ''
   dialog.value = true
+  if (!row) {
+    try {
+      form.value.code = await getNextArchiveCode()
+    } catch {
+      form.value.code = ''
+    }
+  }
+}
+type NameOption = { value: string }
+async function fetchNames(queryString: string, callback: (items: NameOption[]) => void) {
+  try {
+    const result = await getArchiveNames(queryString)
+    const seen = new Set<string>()
+    const items: NameOption[] = []
+    for (const archive of result.list) {
+      if (!archive.name || seen.has(archive.name)) continue
+      seen.add(archive.name)
+      items.push({ value: archive.name })
+    }
+    callback(items)
+  } catch {
+    callback([])
+  }
 }
 function canEdit(row: Archive) {
   return (
@@ -87,6 +115,14 @@ async function inspect(id: number) {
   }
 }
 async function save() {
+  if (!form.value.code.trim()) {
+    formError.value = '请填写档案编号'
+    return
+  }
+  if (!form.value.name.trim()) {
+    formError.value = '请填写古名居名称'
+    return
+  }
   if (!form.value.categoryId || !form.value.district || !form.value.level) {
     formError.value = '请选择档案分类、所属区县和保护级别'
     return
@@ -146,7 +182,17 @@ async function save() {
       property ? '查看权属单位、产权性质和登记状态。' : '按名称、位置、区县与保护级别查阅档案。'
     "
   >
-    <ExportButton :path="query('/exports/archives', { keyword, level, district })" name="台账" />
+    <ExportButton
+      :path="
+        query('/exports/archives', {
+          keyword,
+          level,
+          district,
+          scope: property ? 'property' : 'archive',
+        })
+      "
+      :name="property ? '台账' : '档案'"
+    />
     <el-button v-if="session.has('archive:write')" type="primary" :icon="Plus" @click="edit()">
       {{ property ? '新增产权记录' : '新增档案' }}
     </el-button>
@@ -276,7 +322,17 @@ async function save() {
       </label>
       <label>
         古名居名称
-        <el-input v-model="form.name" required maxlength="120" />
+        <el-autocomplete
+          v-if="!property"
+          v-model="form.name"
+          :fetch-suggestions="fetchNames"
+          value-key="value"
+          placeholder="可输入新名称，或从已有档案中选择"
+          :trigger-on-focus="true"
+          :debounce="250"
+          clearable
+        />
+        <el-input v-else v-model="form.name" required maxlength="120" />
       </label>
       <label>
         档案分类

@@ -42,6 +42,10 @@ public class ArchiveServiceImpl implements ArchiveService {
     return mapper.selectPoints();
   }
 
+  public String nextCode() {
+    return mapper.nextCode();
+  }
+
   @Transactional
   public ArchiveRespVO save(Long id, ArchiveSaveReqVO record) {
     if (id != null) {
@@ -58,6 +62,7 @@ public class ArchiveServiceImpl implements ArchiveService {
       mapper.insert(record, CurrentUser.id());
       // 同一事务连接读取自增键，避免并发插入取错记录。
       id = mapper.lastInsertId();
+      mapper.upsertProperty(id, record);
       audit.record("新增档案", "档案 #" + id);
     } else {
       // 旧调用者省略经纬度时保留旧值，显式提交 updateCoordinates 可以清除坐标。
@@ -65,6 +70,7 @@ public class ArchiveServiceImpl implements ArchiveService {
           record.longitude() != null || Boolean.TRUE.equals(record.updateCoordinates());
       if (mapper.update(id, record, coordinates) != 1)
         throw new ServiceException(409, "档案已变更，请刷新后重新编辑");
+      mapper.upsertProperty(id, record);
       audit.record("修改档案", "档案 #" + id);
     }
     return detail(id);

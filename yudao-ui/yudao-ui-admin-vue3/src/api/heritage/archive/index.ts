@@ -27,4 +27,9 @@ export interface Category {
 }
 export const getArchivesOnMap = () => api<Archive[]>('/archives/points')
 export const getArchive = (id: number) => api<Archive>('/archives/' + id)
+export const getNextArchiveCode = () => api<string>('/archives/next-code')
+export const getArchiveNames = (keyword: string) =>
+  api<{ list: Archive[] }>(
+    '/archives?page=1&size=20&keyword=' + encodeURIComponent(keyword),
+  )
 export const getCategories = () => api<Category[]>('/categories')

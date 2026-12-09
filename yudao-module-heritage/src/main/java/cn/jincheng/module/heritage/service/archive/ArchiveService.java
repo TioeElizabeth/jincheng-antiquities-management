@@ -13,5 +13,7 @@ public interface ArchiveService {
 
   List<ArchivePointRespVO> points();
 
+  String nextCode();
+
   ArchiveRespVO save(Long id, ArchiveSaveReqVO body);
 }

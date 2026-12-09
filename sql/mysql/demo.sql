@@ -13,8 +13,8 @@ INSERT INTO heritage_demo_import(batch,importer_id) VALUES ('sample-2026-v1',@ad
 SET @seed = NOT EXISTS (SELECT 1 FROM heritage_demo_import WHERE batch='sample-2026-v1-complete');
 SET @cat = (SELECT MIN(id) FROM heritage_category);
 SET @dir = (SELECT MIN(id) FROM heritage_directory);
-INSERT INTO heritage_archive(code,name,category_id,district,location,level,owner_unit,ownership,ownership_status,area,description,creator_id)
- SELECT s.code,s.name,@cat,s.district,s.location,s.level,'演示文保服务站','集体','权属清晰',s.area,'教学用虚构档案，供检索与授权流程演练。',@admin
+INSERT INTO heritage_archive(code,name,category_id,district,location,level,description,creator_id)
+ SELECT s.code,s.name,@cat,s.district,s.location,s.level,'教学用虚构档案，供检索与授权流程演练。',@admin
  FROM (
  SELECT 'DEMO-JC-001' code,'演示 · 松风院' name,'阳城县' district,'北街演示片区' location,'县级' level,680.00 area
  UNION ALL SELECT 'DEMO-JC-002','演示 · 栖霞书舍','高平市','东街演示片区','市级',430.25
@@ -23,6 +23,15 @@ INSERT INTO heritage_archive(code,name,category_id,district,location,level,owner
  UNION ALL SELECT 'DEMO-JC-005','演示 · 南巷宅院','泽州县','南巷演示片区','市级',795.50
  UNION ALL SELECT 'DEMO-JC-006','演示 · 清溪门楼','城区','西街演示片区','未定级',142.00
  ) s WHERE @seed;
+INSERT INTO heritage_property(archive_id,owner_unit,ownership,ownership_status,area)
+ SELECT a.id,'演示文保服务站','集体','权属清晰',
+   CASE a.code WHEN 'DEMO-JC-001' THEN 680.00 WHEN 'DEMO-JC-002' THEN 430.25
+     WHEN 'DEMO-JC-003' THEN 1250.00 WHEN 'DEMO-JC-004' THEN 310.00
+     WHEN 'DEMO-JC-005' THEN 795.50 WHEN 'DEMO-JC-006' THEN 142.00 END
+ FROM heritage_archive a WHERE a.code IN ('DEMO-JC-001','DEMO-JC-002','DEMO-JC-003',
+   'DEMO-JC-004','DEMO-JC-005','DEMO-JC-006') AND @seed
+ ON DUPLICATE KEY UPDATE owner_unit=VALUES(owner_unit),ownership=VALUES(ownership),
+   ownership_status=VALUES(ownership_status),area=VALUES(area);
 -- 仅定位以上六份虚构档案，坐标为教学演示位置。
 UPDATE heritage_archive a JOIN (
  SELECT 'DEMO-JC-001' code,112.462 longitude,35.485 latitude

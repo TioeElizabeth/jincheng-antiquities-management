@@ -180,7 +180,11 @@ public class CaseServiceImpl implements CaseService {
         check(req.archiveId() != null, "请选择关联档案");
         archive = req.archiveId();
         Map<String, Object> row =
-            db.one("SELECT owner_unit,creator_id FROM heritage_archive WHERE id=?", archive);
+            db.one(
+                "SELECT COALESCE(p.owner_unit,'') owner_unit,a.creator_id"
+                    + " FROM heritage_archive a LEFT JOIN heritage_property p ON p.archive_id=a.id"
+                    + " WHERE a.id=?",
+                archive);
         if (kind == CaseKind.PROPERTY) {
           check(req.fileId() != null && !text(req.newOwner()).isEmpty(), "请上传变更依据并填写新权属单位");
           oldOwner = (String) row.get("ownerUnit");
@@ -291,12 +295,15 @@ public class CaseServiceImpl implements CaseService {
     if ("已生效".equals(next)) {
       int affected =
           db.update(
-              "UPDATE heritage_archive SET owner_unit=?,ownership_status='权属清晰',"
-                  + "updated_at=CURRENT_TIMESTAMP(6),version=version+1 WHERE id=? AND owner_unit=?",
+              "UPDATE heritage_property SET owner_unit=?,ownership_status='权属清晰',"
+                  + "updated_at=CURRENT_TIMESTAMP(6) WHERE archive_id=? AND owner_unit=?",
               row.get("newOwner"),
               row.get("archiveId"),
               row.get("oldOwner"));
       if (affected != 1) throw new ServiceException(409, "档案权属已更新，请驳回后按最新权属发起新单");
+      db.update(
+          "UPDATE heritage_archive SET version=version+1,updated_at=CURRENT_TIMESTAMP(6) WHERE id=?",
+          row.get("archiveId"));
     }
     db.update(
         "UPDATE heritage_case SET status=?,last_reviewer_id=?,updated_at=CURRENT_TIMESTAMP(6) WHERE"

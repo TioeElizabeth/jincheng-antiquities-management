@@ -45,11 +45,12 @@ public class RegisterExportController {
       @RequestParam(defaultValue = "") String keyword,
       @RequestParam(required = false) Long categoryId,
       @RequestParam(defaultValue = "") String level,
-      @RequestParam(defaultValue = "") String district)
+      @RequestParam(defaultValue = "") String district,
+      @RequestParam(defaultValue = "property") String scope)
       throws IOException {
     write(
         response,
-        "产权台账",
+        "archive".equals(scope) ? "档案" : "产权台账",
         List.of("档案编号", "名称", "分类", "区县", "位置", "保护级别", "产权单位", "产权性质", "权属状态", "面积（㎡）"),
         row ->
             java.util.Arrays.asList(

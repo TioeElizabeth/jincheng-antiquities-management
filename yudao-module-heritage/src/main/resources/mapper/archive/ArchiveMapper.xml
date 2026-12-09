@@ -3,15 +3,20 @@
 <mapper namespace="cn.jincheng.module.heritage.dal.mysql.archive.ArchiveMapper">
   <sql id="fields">
     a.id, a.code, a.name, a.category_id, c.name AS category_name, a.district, a.location,
-    a.level, a.owner_unit, a.ownership, a.ownership_status, a.area, a.description,
-    a.creator_id, a.version, a.updated_at, a.longitude, a.latitude
+    a.level, COALESCE(p.owner_unit,'') AS owner_unit, COALESCE(p.ownership,'集体') AS ownership,
+    COALESCE(p.ownership_status,'权属清晰') AS ownership_status, p.area,
+    a.description, a.creator_id, a.version, a.updated_at, a.longitude, a.latitude
   </sql>
-  <sql id="relation">FROM heritage_archive a JOIN heritage_category c ON c.id = a.category_id</sql>
+  <sql id="relation">
+    FROM heritage_archive a
+    JOIN heritage_category c ON c.id = a.category_id
+    LEFT JOIN heritage_property p ON p.archive_id = a.id
+  </sql>
   <sql id="filters">
     <where>
       <if test="filter.keyword != ''">
         AND (a.name LIKE CONCAT('%', #{filter.keyword}, '%') OR a.code LIKE CONCAT('%', #{filter.keyword}, '%')
-        OR a.location LIKE CONCAT('%', #{filter.keyword}, '%') OR a.owner_unit LIKE CONCAT('%', #{filter.keyword}, '%'))
+        OR a.location LIKE CONCAT('%', #{filter.keyword}, '%') OR p.owner_unit LIKE CONCAT('%', #{filter.keyword}, '%'))
       </if>
       <if test="filter.categoryId != null">AND a.category_id = #{filter.categoryId}</if>
       <if test="filter.level != ''">AND a.level = #{filter.level}</if>
@@ -29,23 +34,33 @@
     ORDER BY a.updated_at DESC,a.id DESC LIMIT #{size} OFFSET #{offset}
   </select>
   <select id="selectPoints" resultType="cn.jincheng.module.heritage.controller.admin.archive.vo.ArchivePointRespVO">
-    SELECT id,code,name,level,district,longitude,latitude,owner_unit,ownership_status
-      FROM heritage_archive WHERE longitude IS NOT NULL ORDER BY id
+    SELECT a.id,a.code,a.name,a.level,a.district,a.longitude,a.latitude,
+           COALESCE(p.owner_unit,'') AS owner_unit, COALESCE(p.ownership_status,'权属清晰') AS ownership_status
+      FROM heritage_archive a LEFT JOIN heritage_property p ON p.archive_id = a.id
+     WHERE a.longitude IS NOT NULL ORDER BY a.id
   </select>
   <select id="selectCategory" resultType="long">SELECT id FROM heritage_category WHERE id = #{id}</select>
+  <select id="nextCode" resultType="string">
+    SELECT CONCAT('JC-', LPAD(COALESCE(MAX(CAST(SUBSTRING(code,4) AS UNSIGNED)),0)+1,3,'0'))
+      FROM heritage_archive WHERE code REGEXP '^JC-[0-9]+$'
+  </select>
   <insert id="insert">
-    INSERT INTO heritage_archive(code,name,category_id,district,location,level,owner_unit,ownership,
-      ownership_status,area,description,longitude,latitude,creator_id)
+    INSERT INTO heritage_archive(code,name,category_id,district,location,level,description,
+      longitude,latitude,creator_id)
     VALUES (#{record.code},#{record.name},#{record.categoryId},#{record.district},#{record.location},#{record.level},
-      #{record.ownerUnit},#{record.ownership},#{record.ownershipStatus},#{record.area},#{record.description},
-      #{record.longitude},#{record.latitude},#{actor})
+      #{record.description},#{record.longitude},#{record.latitude},#{actor})
   </insert>
   <select id="lastInsertId" resultType="long">SELECT LAST_INSERT_ID()</select>
   <update id="update">
     UPDATE heritage_archive SET code=#{record.code},name=#{record.name},category_id=#{record.categoryId},
-      district=#{record.district},location=#{record.location},level=#{record.level},owner_unit=#{record.ownerUnit},
-      ownership=#{record.ownership},ownership_status=#{record.ownershipStatus},area=#{record.area},description=#{record.description},
+      district=#{record.district},location=#{record.location},level=#{record.level},description=#{record.description},
       <if test="coordinates">longitude=#{record.longitude},latitude=#{record.latitude},</if>
       version=version+1,updated_at=CURRENT_TIMESTAMP(6) WHERE id=#{id} AND version=#{record.version}
   </update>
+  <insert id="upsertProperty">
+    INSERT INTO heritage_property(archive_id,owner_unit,ownership,ownership_status,area)
+    VALUES (#{archiveId},#{record.ownerUnit},#{record.ownership},#{record.ownershipStatus},#{record.area})
+    ON DUPLICATE KEY UPDATE owner_unit=VALUES(owner_unit),ownership=VALUES(ownership),
+      ownership_status=VALUES(ownership_status),area=VALUES(area)
+  </insert>
 </mapper>

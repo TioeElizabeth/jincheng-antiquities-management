@@ -21,9 +21,13 @@ public interface ArchiveMapper {
 
   Long selectCategory(long id);
 
+  String nextCode();
+
   void insert(@Param("record") ArchiveSaveReqVO record, @Param("actor") long actor);
 
   long lastInsertId();
+
+  void upsertProperty(@Param("archiveId") long archiveId, @Param("record") ArchiveSaveReqVO record);
 
   int update(
       @Param("id") long id,
