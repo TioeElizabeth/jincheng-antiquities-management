@@ -12,12 +12,14 @@ import {
   Grid,
   Collection,
   MessageBox,
+  User,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { groups, pages } from '@/router/modules/menu'
 import { useSession } from '@/store/modules/user'
 import { api, errorText } from '@/config/axios/request'
 import Mark from '@/components/Mark.vue'
+import ProfileDialog from '@/components/ProfileDialog.vue'
 const route = useRoute(),
   router = useRouter(),
   session = useSession()
@@ -31,6 +33,7 @@ const group = computed(() => groups.find((g) => g.pages.some((p) => p.id === act
 const opened = ref<string[]>(['工作台', '古名居档案']),
   mobile = ref(false),
   pwd = ref(false),
+  profileOpen = ref(false),
   oldPassword = ref(''),
   newPassword = ref(''),
   busy = ref(false),
@@ -51,8 +54,9 @@ function toggle(name: string) {
 async function logout() {
   try {
     await api('/auth/logout', 'POST')
-    session.clear()
+    // 先离开工作台再清空会话，避免在含三维组件的页面就地清空用户触发重渲染异常。
     await router.replace('/login')
+    session.clear()
   } catch (e) {
     ElMessage.error(errorText(e))
   }
@@ -65,9 +69,9 @@ async function changePassword() {
       oldPassword: oldPassword.value,
       newPassword: newPassword.value,
     })
+    await router.replace('/login')
     session.clear()
     ElMessage.success('密码已更新，请重新登录')
-    await router.replace('/login')
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -77,6 +81,10 @@ async function changePassword() {
 function command(c: string) {
   if (c === 'logout') {
     void logout()
+    return
+  }
+  if (c === 'profile') {
+    profileOpen.value = true
     return
   }
   oldPassword.value = ''
@@ -150,7 +158,9 @@ function command(c: string) {
           <span class="divider"></span>
           <el-dropdown @command="command">
             <button class="profile plain">
-              <span class="avatar">{{ session.user?.displayName.slice(0, 1) }}</span>
+              <el-avatar :size="34" :src="session.user?.avatar || undefined" class="avatar">
+                {{ session.user?.displayName?.slice(0, 1) }}
+              </el-avatar>
               <span class="user-name">
                 {{ session.user?.displayName }}
                 <small>{{ session.user?.roleName }}</small>
@@ -159,6 +169,7 @@ function command(c: string) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item command="profile" :icon="User">个人资料</el-dropdown-item>
                 <el-dropdown-item command="password" :icon="Lock">修改密码</el-dropdown-item>
                 <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
               </el-dropdown-menu>
@@ -200,5 +211,6 @@ function command(c: string) {
         </div>
       </form>
     </el-dialog>
+    <ProfileDialog v-model="profileOpen" />
   </div>
 </template>

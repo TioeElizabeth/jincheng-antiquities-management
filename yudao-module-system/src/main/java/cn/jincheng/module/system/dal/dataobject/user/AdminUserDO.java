@@ -1,7 +1,5 @@
 package cn.jincheng.module.system.dal.dataobject.user;
 
-import jakarta.validation.constraints.*;
-
 /** 认证查询的内部持久化投影，密码摘要不会进入登录响应。 */
 public record AdminUserDO(
     long id,
@@ -13,4 +11,10 @@ public record AdminUserDO(
     long roleId,
     String roleName,
     String roleCode,
-    long roleVersion) {}
+    long roleVersion,
+    String phone,
+    String email,
+    String avatar,
+    String sex,
+    String unit,
+    String remark) {}

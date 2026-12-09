@@ -36,7 +36,7 @@ public class AdminBootstrap implements ApplicationRunner {
     if (!username.matches("[a-zA-Z0-9_.-]{3,40}"))
       throw new IllegalStateException("ADMIN_USERNAME 格式不正确");
     AdminUserServiceImpl.validatePassword(password);
-    mapper.insertUser(username, "系统管理员", encoder.encode(password), 1L, true);
+    mapper.insertUser(username, "系统管理员", encoder.encode(password), 1L, true, "", "", null, "未知", "市文物局", "");
     mapper.audit(username, "初始化管理员", "首次启动");
   }
 }

@@ -32,7 +32,7 @@ class SessionServiceTest {
 
   private AdminUserDO account(boolean enabled, long version, long roleVersion) {
     return new AdminUserDO(
-        5, "tester", "测试", enabled, "", version, 3, "录入员", "EDITOR", roleVersion);
+        5, "tester", "测试", enabled, "", version, 3, "录入员", "EDITOR", roleVersion, "", "", null, "未知", "", "");
   }
 
   @Test

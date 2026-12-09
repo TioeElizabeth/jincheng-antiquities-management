@@ -45,16 +45,61 @@ async function read(id?: number) {
         <div class="stat-icon green">
           <el-icon><Bell /></el-icon>
         </div>
-        <div>
+        <div class="message-copy">
           <b>{{ r.title }}</b>
           <small>{{ dateText(r.createdAt) }}</small>
         </div>
-        <router-link v-if="target(r)" :to="target(r)!" class="text-link">查看事项</router-link>
-        <el-button v-if="!r.isRead" link type="primary" @click="read(r.id)">标为已读</el-button>
-        <span v-else class="muted">已读</span>
+        <div class="message-actions">
+          <router-link v-if="target(r)" :to="target(r)!">
+            <el-button size="small" type="primary" plain>查看事项</el-button>
+          </router-link>
+          <el-button v-if="!r.isRead" size="small" @click="read(r.id)">标为已读</el-button>
+          <span v-else class="read-state">已读</span>
+        </div>
       </li>
     </ul>
     <el-empty v-else description="暂无消息" />
     <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
 </template>
+<style scoped>
+.message-list li {
+  align-items: flex-start;
+}
+.message-copy {
+  flex: 1;
+  min-width: 0;
+}
+.message-copy b {
+  display: block;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.message-actions {
+  flex: none;
+  width: 186px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.message-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+.message-actions .read-state {
+  width: 56px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .message-list li {
+    flex-wrap: wrap;
+  }
+  .message-actions {
+    width: 100%;
+    padding-left: 48px;
+    justify-content: flex-start;
+  }
+}
+</style>

@@ -6,6 +6,7 @@ import cn.jincheng.framework.security.core.LoginUser;
 import cn.jincheng.module.system.controller.admin.auth.vo.AuthLoginReqVO;
 import cn.jincheng.module.system.controller.admin.auth.vo.AuthLoginRespVO;
 import cn.jincheng.module.system.controller.admin.auth.vo.AuthPasswordUpdateReqVO;
+import cn.jincheng.module.system.controller.admin.user.vo.ProfileUpdateReqVO;
 import cn.jincheng.module.system.service.auth.SessionService;
 import cn.jincheng.module.system.service.user.AdminUserService;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,6 +39,12 @@ public class AuthController {
   @PostMapping("/logout")
   public CommonResult<Void> logout(@RequestHeader("Authorization") String header) {
     sessions.logout(header.substring(7));
+    return CommonResult.ok(null);
+  }
+
+  @PutMapping("/profile")
+  public CommonResult<Void> profile(@Valid @RequestBody ProfileUpdateReqVO request) {
+    system.updateProfile(request);
     return CommonResult.ok(null);
   }
 

@@ -93,7 +93,13 @@ public class SessionService implements SessionResolver {
         account.displayName(),
         account.roleId(),
         account.roleName(),
-        grants);
+        grants,
+        account.phone(),
+        account.email(),
+        account.avatar(),
+        account.sex(),
+        account.unit(),
+        account.remark());
   }
 
   private String key(String token) {

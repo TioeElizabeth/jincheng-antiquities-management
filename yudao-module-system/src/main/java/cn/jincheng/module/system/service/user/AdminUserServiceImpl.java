@@ -4,6 +4,7 @@ import cn.jincheng.framework.common.exception.ServiceException;
 import cn.jincheng.framework.common.pojo.PageResult;
 import cn.jincheng.framework.security.core.CurrentUser;
 import cn.jincheng.module.system.controller.admin.auth.vo.AuthPasswordUpdateReqVO;
+import cn.jincheng.module.system.controller.admin.user.vo.ProfileUpdateReqVO;
 import cn.jincheng.module.system.controller.admin.user.vo.UserCreateReqVO;
 import cn.jincheng.module.system.controller.admin.user.vo.UserPageItemRespVO;
 import cn.jincheng.module.system.controller.admin.user.vo.UserUpdateReqVO;
@@ -50,10 +51,16 @@ public class AdminUserServiceImpl implements AdminUserService {
     validatePassword(req.password());
     mapper.insertUser(
         req.username(),
-        req.displayName(),
+        text(req.displayName()),
         encoder.encode(req.password()),
         req.roleId(),
-        req.enabled());
+        req.enabled(),
+        text(req.phone()),
+        text(req.email()),
+        blank(req.avatar()),
+        sex(req.sex()),
+        text(req.unit()),
+        text(req.remark()));
     long id = mapper.byUsername(req.username()).id();
     audit.record("创建用户", "用户 #" + id + "，角色 #" + req.roleId());
     return id;
@@ -72,10 +79,48 @@ public class AdminUserServiceImpl implements AdminUserService {
         && mapper.enabledAdminCount() <= 1) {
       throw new ServiceException(403, "请保留至少一个启用的系统管理员");
     }
-    mapper.updateUser(id, req.displayName(), req.roleId(), req.enabled());
+    mapper.updateUser(
+        id,
+        text(req.displayName()),
+        req.roleId(),
+        req.enabled(),
+        text(req.phone()),
+        text(req.email()),
+        blank(req.avatar()),
+        sex(req.sex()),
+        text(req.unit()),
+        text(req.remark()));
     audit.record(
         "更新用户",
         "用户 #" + id + "，角色 #" + account.roleId() + " → #" + req.roleId() + "，启用 " + req.enabled());
+  }
+
+  /** 本人资料只更新公开字段，不改变角色、启用状态或密码版本。 */
+  @Transactional
+  public void updateProfile(ProfileUpdateReqVO req) {
+    var account = requireUser(CurrentUser.id());
+    mapper.updateProfile(
+        account.id(),
+        text(req.displayName()),
+        text(req.phone()),
+        text(req.email()),
+        blank(req.avatar()),
+        sex(req.sex()),
+        text(req.unit()),
+        text(req.remark()));
+    audit.record("更新个人资料", "用户 #" + account.id());
+  }
+
+  private static String text(String value) {
+    return value == null ? "" : value.trim();
+  }
+
+  private static String blank(String value) {
+    return value == null || value.isBlank() ? null : value;
+  }
+
+  private static String sex(String value) {
+    return value == null || value.isBlank() ? "未知" : value;
   }
 
   @Transactional

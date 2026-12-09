@@ -14,12 +14,14 @@ public interface SystemAccessMapper {
   String ACCOUNT =
       """
       SELECT u.id,u.username,u.display_name,u.enabled,u.password_hash,u.version,
-             u.role_id,r.name AS role_name,r.code AS role_code,r.version AS role_version
+             u.role_id,r.name AS role_name,r.code AS role_code,r.version AS role_version,
+             u.phone,u.email,u.avatar,u.sex,u.unit,u.remark
       FROM sys_user u JOIN sys_role r ON r.id=u.role_id
       """;
   String MATCH_USER =
       " WHERE u.username LIKE CONCAT('%',#{keyword},'%') OR u.display_name LIKE"
-          + " CONCAT('%',#{keyword},'%') ";
+          + " CONCAT('%',#{keyword},'%') OR u.phone LIKE CONCAT('%',#{keyword},'%')"
+          + " OR u.email LIKE CONCAT('%',#{keyword},'%') ";
   String MATCH_LOG =
       " WHERE username LIKE CONCAT('%',#{keyword},'%') OR action LIKE CONCAT('%',#{keyword},'%') OR"
           + " target LIKE CONCAT('%',#{keyword},'%') ";
@@ -43,22 +45,60 @@ public interface SystemAccessMapper {
   long countUsers(String keyword);
 
   @Select(
-      "SELECT u.id,u.username,u.display_name,u.enabled,u.role_id,r.name AS role_name FROM sys_user"
+      "SELECT u.id,u.username,u.display_name,u.enabled,u.role_id,r.name AS role_name,"
+          + "u.phone,u.email,u.avatar,u.sex,u.unit,u.remark FROM sys_user"
           + " u JOIN sys_role r ON r.id=u.role_id"
           + MATCH_USER
           + "ORDER BY u.id LIMIT #{size} OFFSET #{offset}")
   List<UserPageItemRespVO> users(String keyword, long offset, int size);
 
   @Insert(
-      "INSERT INTO sys_user(username,display_name,password_hash,role_id,enabled)"
-          + " VALUES(#{username},#{displayName},#{hash},#{roleId},#{enabled})")
-  void insertUser(String username, String displayName, String hash, long roleId, boolean enabled);
+      "INSERT INTO sys_user(username,display_name,password_hash,role_id,enabled,phone,email,avatar,sex,unit,remark)"
+          + " VALUES(#{username},#{displayName},#{hash},#{roleId},#{enabled},#{phone},#{email},#{avatar},#{sex},#{unit},#{remark})")
+  void insertUser(
+      String username,
+      String displayName,
+      String hash,
+      long roleId,
+      boolean enabled,
+      String phone,
+      String email,
+      String avatar,
+      String sex,
+      String unit,
+      String remark);
 
   @Update(
       "UPDATE sys_user SET"
-          + " display_name=#{name},role_id=#{roleId},enabled=#{enabled},version=version+1 WHERE"
-          + " id=#{id}")
-  int updateUser(long id, String name, long roleId, boolean enabled);
+          + " display_name=#{name},"
+          + "version=version + CASE WHEN role_id=#{roleId} AND enabled=#{enabled} THEN 0 ELSE 1 END,"
+          + "role_id=#{roleId},enabled=#{enabled},phone=#{phone},email=#{email},"
+          + "avatar=#{avatar},sex=#{sex},unit=#{unit},remark=#{remark}"
+          + " WHERE id=#{id}")
+  int updateUser(
+      long id,
+      String name,
+      long roleId,
+      boolean enabled,
+      String phone,
+      String email,
+      String avatar,
+      String sex,
+      String unit,
+      String remark);
+
+  @Update(
+      "UPDATE sys_user SET display_name=#{name},phone=#{phone},email=#{email},avatar=#{avatar},"
+          + "sex=#{sex},unit=#{unit},remark=#{remark} WHERE id=#{id}")
+  int updateProfile(
+      long id,
+      String name,
+      String phone,
+      String email,
+      String avatar,
+      String sex,
+      String unit,
+      String remark);
 
   @Update(
       "UPDATE sys_user SET password_hash=#{hash},version=version+1 WHERE id=#{id} AND"

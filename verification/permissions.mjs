@@ -19,9 +19,9 @@ export async function verifyPermissions(admin, browser, origin) {
   await admin.goto(origin + '/users')
   await admin.getByRole('button', { name: '创建用户', exact: true }).click()
   await dialog.getByLabel('用户名').fill(username)
-  await dialog.getByLabel('显示名称').fill(roleName)
+  await dialog.getByLabel('姓名').fill(roleName)
   await dialog.locator('input[type=password]').fill(password)
-  await dialog.getByRole('combobox').press('ArrowDown')
+  await dialog.getByLabel('分配角色').press('ArrowDown')
   await admin.getByRole('option', { name: roleName, exact: true }).click()
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
@@ -54,7 +54,7 @@ export async function verifyPermissions(admin, browser, origin) {
     await guest.getByRole('heading', { name: '古名居保护工作台' }).waitFor()
   } finally {
     await admin.goto(origin + '/users')
-    await admin.getByPlaceholder('搜索用户名或姓名').fill(username)
+    await admin.getByPlaceholder('搜索用户名、姓名、手机或邮箱').fill(username)
     await admin.getByRole('button', { name: '查询', exact: true }).click()
     await admin
       .getByRole('row')
