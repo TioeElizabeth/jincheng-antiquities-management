@@ -97,7 +97,9 @@ public class CaseServiceImpl implements CaseService {
   private static String reviewBlock(
       CaseKind kind, Map<String, Object> row, String status, String permission) {
     String reviewer = reviewerLabel(permission);
-    if (mine(row)) return "本人提交的事项须由另一名具备权限的" + reviewer + "处理。";
+    // V1 固定内置管理员角色 ID，普通审核角色即使具备相同权限也不能自审。
+    boolean adminDownload = kind == CaseKind.DOWNLOAD && CurrentUser.get().roleId() == 1L;
+    if (mine(row) && !adminDownload) return "本人提交的事项须由另一名具备权限的" + reviewer + "处理。";
     if (status.contains("复核")
         && row.get("lastReviewerId") != null
         && number(row, "lastReviewerId") == CurrentUser.id()) return "复核须由另一名审核人完成。";
@@ -379,7 +381,8 @@ public class CaseServiceImpl implements CaseService {
         id,
         (String) row.get("title"),
         row.get("archiveId") == null ? null : number(row, "archiveId"));
-    audit.record("业务流转 · " + next, kind.name() + " #" + id);
+    audit.record(
+        (review && mine(row) ? "系统管理员自审下载申请 · " : "业务流转 · ") + next, kind.name() + " #" + id);
     return get(id);
   }
 
