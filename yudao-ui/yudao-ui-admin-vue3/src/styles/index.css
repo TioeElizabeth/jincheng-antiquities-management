@@ -647,8 +647,7 @@ a.stat:hover {
   margin-left: auto;
 }
 .feed,
-.message-list,
-.timeline {
+.message-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -819,21 +818,6 @@ form .actions {
 .detail-grid dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.timeline {
-  margin: 16px 0;
-}
-.timeline li {
-  border-left: 2px solid #bdcfb8;
-  padding: 2px 12px 15px;
-  margin-left: 4px;
-  font-size: 13px;
-}
-.timeline p {
-  margin: 6px 0;
-}
-.timeline small {
-  color: var(--muted);
 }
 .el-drawer h3 {
   font-size: 15px;

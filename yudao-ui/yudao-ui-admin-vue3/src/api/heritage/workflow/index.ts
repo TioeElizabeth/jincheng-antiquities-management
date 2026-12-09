@@ -24,14 +24,22 @@ export interface Case {
   createdAt: string
   updatedAt: string
   lastReviewerId?: number
-  history?: {
-    id: number
-    action: string
-    note: string
-    resultText?: string
-    fileId?: number
-    createdAt: string
-    actorName: string
-  }[]
+  availableActions?: WorkflowAction[]
+  reviewNotice?: string
+  history?: CaseHistoryEntry[]
   downloads?: { createdAt: string; actorName: string }[]
+}
+
+export type WorkflowAction = 'APPROVE' | 'REJECT' | 'RECTIFY' | 'RESUBMIT'
+
+export interface CaseHistoryEntry {
+  id: number
+  action: string
+  note: string
+  resultText?: string
+  fileId?: number
+  createdAt: string
+  actorName: string
+  actorAvatar?: string
+  actorPhone?: string | null
 }

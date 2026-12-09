@@ -14,6 +14,7 @@ import PageTitle from '@/components/PageTitle.vue'
 import ErrorBox from '@/components/ErrorBox.vue'
 import Paging from '@/components/Paging.vue'
 import ExportButton from '@/components/ExportButton.vue'
+import WorkflowHistory from './WorkflowHistory.vue'
 const route = useRoute()
 const id = route.path.slice(1),
   session = useSession()
@@ -75,18 +76,9 @@ const writePermission = computed(() =>
 const canWrite = computed(() => session.has(writePermission.value))
 const canCreate = computed(() => canWrite.value && ['changes', 'report', 'upload'].includes(id))
 const canReview = computed(() => session.has(resource ? 'resource:review' : 'workflow:review'))
-/** 初审由文化站站长完成，复核按文物级别分市、县两级。 */
 function showDownloads(own: boolean) {
   myDownloads.value = own
   search()
-}
-function reviewStepAllowed(status: string, level?: string) {
-  if (resource) return session.has('resource:review')
-  if (status.includes('复核')) {
-    const city = ['国保', '省保', '国家级', '省级'].includes(level || '')
-    return session.has(city ? 'workflow:review:final:city' : 'workflow:review:final:county')
-  }
-  return session.has('workflow:review:first')
 }
 const title = pages.find((p) => p.id === id)?.name
 const showStatus = computed(() => !myDownloads.value && (!lanes[id] || lanes[id].includes(',')))
@@ -223,25 +215,7 @@ const actionLabels: Record<string, string> = {
   RESUBMIT: '重新提交',
   CREATE: '提交申请',
 }
-const actions = computed(() => {
-  const r = detail.value
-  if (!r) return []
-  const mine = r.creatorId === session.user?.id
-  const reviewable = ['待审核', '待初审', '待复核', '待验收初审', '待验收复核']
-  if (
-    !mine &&
-    canReview.value &&
-    reviewable.includes(r.status) &&
-    reviewStepAllowed(r.status, r.archiveLevel)
-  ) {
-    if (['待复核', '待验收复核'].includes(r.status) && r.lastReviewerId === session.user?.id)
-      return []
-    return ['APPROVE', 'REJECT']
-  }
-  if (mine && canWrite.value && r.status === '待整改填报') return ['RECTIFY']
-  if (mine && canWrite.value && r.status === '已退回') return ['RESUBMIT']
-  return []
-})
+const actions = computed(() => detail.value?.availableActions || [])
 async function submitAction() {
   if (!detail.value) return
   busy.value = true
@@ -358,9 +332,11 @@ async function evidence(eventId: number) {
       <el-table-column label="提交时间" min-width="150">
         <template #default="{ row }">{{ dateText(row.createdAt) }}</template>
       </el-table-column>
-      <el-table-column fixed="right" label="操作" :width="id === 'resources' ? 150 : 80">
+      <el-table-column fixed="right" label="操作" :width="id === 'resources' ? 165 : 110">
         <template #default="{ row }">
-          <el-button link type="primary" @click="inspect(row)">详情</el-button>
+          <el-button link type="primary" @click="inspect(row)">
+            {{ row.availableActions?.includes('APPROVE') ? '审核' : '详情' }}
+          </el-button>
           <el-button
             v-if="id === 'resources' && !myDownloads && session.has('resource:apply')"
             link
@@ -508,6 +484,14 @@ async function evidence(eventId: number) {
         <h2>{{ detail.title }}</h2>
         <span>{{ detail.creatorName }} · {{ dateText(detail.createdAt) }}</span>
       </div>
+      <el-alert
+        v-if="detail.reviewNotice"
+        :title="detail.reviewNotice"
+        :closable="false"
+        type="info"
+        show-icon
+        class="review-notice"
+      />
       <dl class="detail-grid">
         <template
           v-for="[name, v] in [
@@ -537,34 +521,6 @@ async function evidence(eventId: number) {
       >
         下载附件
       </el-button>
-      <h3>流转记录</h3>
-      <ul v-if="detail.history?.length" class="timeline">
-        <li v-for="(h, n) in detail.history" :key="n">
-          <b>{{ actionLabels[h.action] || h.action }}</b>
-          · {{ h.actorName }}
-          <p>{{ h.note }}</p>
-          <p v-if="h.resultText">整改结果 · {{ h.resultText }}</p>
-          <el-button
-            v-if="h.fileId && (canReview || detail.creatorId === session.user?.id)"
-            link
-            type="primary"
-            @click="evidence(h.id)"
-          >
-            查看补充材料
-          </el-button>
-          <small>{{ dateText(h.createdAt) }}</small>
-        </li>
-      </ul>
-      <p v-else class="muted">暂无流转记录</p>
-      <template v-if="detail.kind === 'RESOURCE'">
-        <h3>下载记录</h3>
-        <el-table :data="detail.downloads || []" empty-text="暂无可见下载记录">
-          <el-table-column prop="actorName" label="下载人" />
-          <el-table-column label="下载时间">
-            <template #default="{ row }">{{ dateText(row.createdAt) }}</template>
-          </el-table-column>
-        </el-table>
-      </template>
       <div v-if="actions.length && !action" class="actions">
         <el-button
           v-for="a in actions"
@@ -594,6 +550,27 @@ async function evidence(eventId: number) {
           <el-button type="primary" native-type="submit" :loading="busy">确认提交</el-button>
         </div>
       </form>
+      <h3>流转记录</h3>
+      <WorkflowHistory
+        :entries="detail.history || []"
+        :can-read-attachment="canReview || detail.creatorId === session.user?.id"
+        @attachment="evidence"
+      />
+      <template v-if="detail.kind === 'RESOURCE'">
+        <h3>下载记录</h3>
+        <el-table :data="detail.downloads || []" empty-text="暂无可见下载记录">
+          <el-table-column prop="actorName" label="下载人" />
+          <el-table-column label="下载时间">
+            <template #default="{ row }">{{ dateText(row.createdAt) }}</template>
+          </el-table-column>
+        </el-table>
+      </template>
     </template>
   </el-drawer>
 </template>
+
+<style scoped>
+.review-notice {
+  margin-bottom: 14px;
+}
+</style>

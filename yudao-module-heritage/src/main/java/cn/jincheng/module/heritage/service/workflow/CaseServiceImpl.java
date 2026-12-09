@@ -67,16 +67,57 @@ public class CaseServiceImpl implements CaseService {
     return number(row, "creatorId") == CurrentUser.id();
   }
 
-  /** 复核级别跟随文物级别：国保、省保由市局文物科复核，其余由县局管理科复核。 */
-  private String reviewPermission(CaseKind kind, String status, Long archive) {
+  private static final Set<String> PENDING_REVIEW = Set.of("待审核", "待初审", "待复核", "待验收初审", "待验收复核");
+
+  /** 国保、省保由市局复核，其余级别由县局复核。 */
+  private static String reviewPermission(CaseKind kind, String status, String level) {
     if (digital(kind)) return "resource:review";
     if (!status.contains("复核")) return "workflow:review:first";
-    String level =
-        (String)
-            db.one("SELECT level FROM heritage_archive WHERE id=? FOR SHARE", archive).get("level");
-    return Set.of("国保", "省保", "国家级", "省级").contains(level)
+    return Set.of("国保", "省保", "国家级", "省级").contains(text(level))
         ? "workflow:review:final:city"
         : "workflow:review:final:county";
+  }
+
+  private static String reviewerLabel(String permission) {
+    return switch (permission) {
+      case "workflow:review:first" -> "文化站站长";
+      case "workflow:review:final:city" -> "市文物局文物科复核人";
+      case "workflow:review:final:county" -> "县文物局管理科复核人";
+      default -> "资源审核人";
+    };
+  }
+
+  private String lockedArchiveLevel(CaseKind kind, String status, Long archiveId) {
+    if (digital(kind) || !status.contains("复核")) return "";
+    return (String)
+        db.one("SELECT level FROM heritage_archive WHERE id=? FOR SHARE", archiveId).get("level");
+  }
+
+  /** 详情、列表与写入共用审核边界，写入时仍须在锁内重新检查。 */
+  private static String reviewBlock(
+      CaseKind kind, Map<String, Object> row, String status, String permission) {
+    String reviewer = reviewerLabel(permission);
+    if (mine(row)) return "本人提交的事项须由另一名具备权限的" + reviewer + "处理。";
+    if (status.contains("复核")
+        && row.get("lastReviewerId") != null
+        && number(row, "lastReviewerId") == CurrentUser.id()) return "复核须由另一名审核人完成。";
+    if (!canReview(kind) || !CurrentUser.has(permission)) return "等待" + reviewer + "处理。";
+    return "";
+  }
+
+  private static void addAvailableActions(CaseKind kind, Map<String, Object> row) {
+    String status = (String) row.get("status");
+    List<WorkflowAction> actions = List.of();
+    if (PENDING_REVIEW.contains(status)) {
+      String permission = reviewPermission(kind, status, (String) row.get("archiveLevel"));
+      String blocked = reviewBlock(kind, row, status, permission);
+      if (blocked.isEmpty()) actions = List.of(WorkflowAction.APPROVE, WorkflowAction.REJECT);
+      else row.put("reviewNotice", blocked);
+    } else if (mine(row) && CurrentUser.has(writePermission(kind))) {
+      if ("待整改填报".equals(status)) actions = List.of(WorkflowAction.RECTIFY);
+      if ("已退回".equals(status)) actions = List.of(WorkflowAction.RESUBMIT);
+    }
+    row.put("availableActions", actions);
   }
 
   private static boolean shared(String status) {
@@ -114,7 +155,9 @@ public class CaseServiceImpl implements CaseService {
       from += " AND c.directory_id=?";
       args.add(directoryId);
     }
-    return db.page(FIELDS, from, "c.updated_at DESC,c.id DESC", args, page, size);
+    var result = db.page(FIELDS, from, "c.updated_at DESC,c.id DESC", args, page, size);
+    result.list().forEach(row -> addAvailableActions(kind, row));
+    return result;
   }
 
   private Map<String, Object> get(long id) {
@@ -127,12 +170,17 @@ public class CaseServiceImpl implements CaseService {
     require(readPermission(kind));
     if (!mine(row) && !shared((String) row.get("status")) && !canReview(kind))
       throw new ServiceException(403, "此业务单仅申请人或审核人可见");
+    addAvailableActions(kind, row);
+    // 已公开事项仍可展示经办人头像和姓名；联系电话仅向提交人、相关审核人和经办人本人提供。
     row.put(
         "history",
         db.list(
             "SELECT h.id,h.action,h.note,h.result_text,h.file_id,h.created_at,u.display_name"
-                + " actor_name FROM heritage_history h JOIN sys_user u ON u.id=h.actor_id WHERE"
-                + " case_id=? ORDER BY h.id",
+                + " actor_name, u.avatar actor_avatar, CASE WHEN ? OR h.actor_id=? THEN u.phone"
+                + " ELSE NULL END actor_phone FROM heritage_history h JOIN sys_user u ON"
+                + " u.id=h.actor_id WHERE h.case_id=? ORDER BY h.id",
+            mine(row) || canReview(kind),
+            CurrentUser.id(),
             id));
     if (kind == CaseKind.RESOURCE) {
       // 管理人员与提交人核对使用记录，其他账号仅能看到自己的下载历史。
@@ -250,8 +298,8 @@ public class CaseServiceImpl implements CaseService {
 
   /** 不同审级通知不同角色：站长初审、市县两级复核，资源与下载通知资源审核人。 */
   private void notifyReviewers(CaseKind kind, String status, long id, String title, Long archive) {
-    if (!Set.of("待审核", "待初审", "待验收初审", "待复核", "待验收复核").contains(status)) return;
-    String permission = reviewPermission(kind, status, archive);
+    if (!PENDING_REVIEW.contains(status)) return;
+    String permission = reviewPermission(kind, status, lockedArchiveLevel(kind, status, archive));
     db.update(
         "INSERT INTO heritage_message(user_id,title,case_id) SELECT u.id,?,? FROM sys_user u JOIN"
             + " sys_role_permission p ON u.role_id=p.role_id WHERE u.enabled=1 AND"
@@ -272,15 +320,14 @@ public class CaseServiceImpl implements CaseService {
         req.action() == WorkflowAction.APPROVE || req.action() == WorkflowAction.REJECT;
     if (review) {
       require(readPermission(kind));
-      if (!canReview(kind)) throw new ServiceException(403, "当前账号无审核权限");
-      require(
+      String permission =
           reviewPermission(
-              kind, current, row.get("archiveId") == null ? null : number(row, "archiveId")));
-      if (mine(row)) throw new ServiceException(403, "不能审核本人发起的业务单");
-      if (current.contains("复核")
-          && row.get("lastReviewerId") != null
-          && number(row, "lastReviewerId") == CurrentUser.id())
-        throw new ServiceException(403, "复核须由另一名审核人完成");
+              kind,
+              current,
+              lockedArchiveLevel(
+                  kind, current, row.get("archiveId") == null ? null : number(row, "archiveId")));
+      String blocked = reviewBlock(kind, row, current, permission);
+      if (!blocked.isEmpty()) throw new ServiceException(403, blocked);
     } else {
       require(writePermission(kind));
       if (!mine(row)) throw new ServiceException(403, "只有上报人可以补充或填报此单");
@@ -302,7 +349,8 @@ public class CaseServiceImpl implements CaseService {
               row.get("oldOwner"));
       if (affected != 1) throw new ServiceException(409, "档案权属已更新，请驳回后按最新权属发起新单");
       db.update(
-          "UPDATE heritage_archive SET version=version+1,updated_at=CURRENT_TIMESTAMP(6) WHERE id=?",
+          "UPDATE heritage_archive SET version=version+1,updated_at=CURRENT_TIMESTAMP(6) WHERE"
+              + " id=?",
           row.get("archiveId"));
     }
     db.update(
