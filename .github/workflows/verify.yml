@@ -1,0 +1,53 @@
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 检查前端格式与模型可复现性
+        run: |
+          (cd frontend && npm ci && npm run format:check)
+          node scripts/build-model.mjs
+          git diff --exit-code -- frontend/public/models/courtyard.glb
+      - name: 生成独立验收凭据
+        run: node scripts/init-env.mjs
+      - name: 构建并启动双实例
+        run: |
+          docker compose --profile cluster config --quiet
+          docker compose build api web
+          docker compose --profile cluster up -d --no-build
+      - name: 等待迁移并导入演示数据
+        run: |
+          for port in 8080 8081; do
+            curl -fsS --retry 40 --retry-all-errors --retry-delay 3 "http://127.0.0.1:$port/v3/api-docs" -o /dev/null
+          done
+          node scripts/import-demo.mjs
+      - name: 验证授权、会话及业务流转
+        run: |
+          node --env-file=.env scripts/verify-cluster.mjs
+          node --env-file=.env scripts/verify-workflows.mjs
+      - name: 浏览器验收
+        working-directory: verification
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node --env-file=../.env browser.mjs
+      - name: 输出服务诊断
+        if: failure()
+        run: docker compose --profile cluster logs --tail=80 api peer web
