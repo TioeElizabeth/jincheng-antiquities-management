@@ -1,0 +1,14 @@
+**
+!pom.xml
+!yudao-dependencies/
+!yudao-dependencies/**
+!yudao-framework/
+!yudao-framework/**
+!yudao-module-system/
+!yudao-module-system/**
+!yudao-module-heritage/
+!yudao-module-heritage/**
+!yudao-server/
+!yudao-server/**
+**/target/
+**/.env*
