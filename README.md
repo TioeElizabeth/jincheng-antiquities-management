@@ -165,6 +165,8 @@ cd ..
 
 修改宿主端口时，在 `.env` 中配置 `WEB_PORT`、`API_PORT`、`PEER_PORT`，同时为验收脚本设置 `WEB_BASE`、`API_BASE`、`PEER_BASE` 三个完整地址。CI 在 PR 和推送到 main 时构建镜像，在 MySQL、Redis 和两个 Java 进程上运行同样的验收。
 
+后端镜像构建默认从 Maven Central 下载依赖。主站限流时可通过 `MAVEN_CENTRAL_URL` 指定镜像地址。GitHub Actions 使用 Google Cloud 托管的 Maven Central 镜像。
+
 ### 使用本机 MySQL 和 Redis 开发
 
 创建独立的 UTF-8 数据库、仅有该库权限的数据库账号和带密码的 Redis。Java 进程读取环境变量；`DB_URL` 为完整 JDBC URL，`DB_USER`、`DB_PASSWORD` 为数据库账号，`REDIS_HOST`、`REDIS_PORT`、`REDIS_PASSWORD` 为 Redis 连接，`SERVER_PORT` 默认为 8080。将这些值和初始化账号配置写入本地 `.env`。开发机回环连接可以使用 `jdbc:mysql://127.0.0.1:3306/heritage?allowPublicKeyRetrieval=true&sslMode=DISABLED`。

@@ -48,6 +48,8 @@ services:
     build:
       context: .
       dockerfile: yudao-server/Dockerfile
+      args:
+        - MAVEN_CENTRAL_URL
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
   peer:
     <<: *backend

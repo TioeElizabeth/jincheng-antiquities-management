@@ -6,7 +6,8 @@ COPY yudao-framework/ yudao-framework/
 COPY yudao-module-system/ yudao-module-system/
 COPY yudao-module-heritage/ yudao-module-heritage/
 COPY yudao-server/ yudao-server/
-RUN mvn -B -pl yudao-server -am clean verify
+ARG MAVEN_CENTRAL_URL=https://repo.maven.apache.org/maven2
+RUN mvn -B -s yudao-server/maven-settings.xml -pl yudao-server -am clean verify
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
