@@ -118,7 +118,7 @@ try {
     longitude: 112.45,
     latitude: 35.52,
   })
-  const mapped = await api(writer, '/archives/points')
+  const mapped = await api(writer, '/properties/points')
   assert.equal(mapped.find((p) => p.id === high.id).longitude, 112.45)
   await api(inspector, '/system/users', { status: 403 })
   const graded = await post(inspector, '/cases', {
@@ -193,7 +193,19 @@ try {
   await post(checker, '/cases', item, 403)
   const resource = await post(writer, '/cases', item)
   await api(viewer, '/cases/' + resource.id, { status: 403 })
+  assert.equal(
+    (await api(viewer, '/directories')).find((row) => row.id === subdir.id).pendingCount,
+    0,
+  )
+  assert.equal(
+    (await api(writer, '/directories')).find((row) => row.id === subdir.id).pendingCount,
+    1,
+  )
   await act(checker, resource.id, 'APPROVE')
+  const catalog = (await api(viewer, '/directories')).find((row) => row.id === subdir.id)
+  assert.equal(catalog.resourceCount, 1)
+  assert.equal(catalog.publishedCount, 1)
+  assert.equal(catalog.pendingCount, 0)
   const request = {
     kind: 'DOWNLOAD',
     title: name('使用申请'),

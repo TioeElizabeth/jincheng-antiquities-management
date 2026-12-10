@@ -1,43 +1,89 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, FolderOpened } from '@element-plus/icons-vue'
-import { api, errorText } from '@/config/axios/request'
-import { type Category } from '@/api/heritage/archive'
+import { FolderOpened, Plus } from '@element-plus/icons-vue'
+import { api, dateText, errorText } from '@/config/axios/request'
+import type { Category } from '@/api/heritage/archive'
+import type { Case } from '@/api/heritage/workflow'
+import { usePaged } from '@/hooks/usePaged'
 import { useSession } from '@/store/modules/user'
 import PageTitle from '@/components/PageTitle.vue'
+import Paging from '@/components/Paging.vue'
 import ErrorBox from '@/components/ErrorBox.vue'
-const directories = useRoute().path === '/directories',
-  path = directories ? '/directories' : '/categories',
-  session = useSession()
-const rows = ref<Category[]>([]),
-  error = ref(''),
-  loading = ref(false),
-  busy = ref(false),
-  open = ref(false),
-  formError = ref('')
+
+interface Directory extends Category {
+  resourceCount: number
+  publishedCount: number
+  pendingCount: number
+}
+interface DirectoryNode extends Directory {
+  children: DirectoryNode[]
+}
+const session = useSession()
+const rows = ref<Directory[]>([])
+const selectedId = ref(0)
+const selected = computed(() => rows.value.find((row) => row.id === selectedId.value))
+const error = ref('')
+const loading = ref(false)
+const busy = ref(false)
+const open = ref(false)
+const formError = ref('')
 const form = ref({ id: 0, name: '', description: '', parentId: undefined as number | undefined })
 const manage = computed(() => session.has('category:manage'))
-type DirectoryNode = Category & { children: DirectoryNode[] }
-const catalog = computed(() => {
-  if (!directories) return rows.value
-  const nodes = new Map<number, DirectoryNode>(
-    rows.value.map((row) => [row.id, { ...row, children: [] }]),
-  )
-  const roots: DirectoryNode[] = []
-  for (const node of nodes.values()) {
-    const parent = node.parentId && nodes.get(node.parentId)
-    if (parent) parent.children.push(node)
-    else roots.push(node)
+const {
+  rows: resources,
+  total,
+  page,
+  size,
+  loading: resourceLoading,
+  error: resourceError,
+  load: loadResources,
+  search,
+  changePage,
+} = usePaged<Case>('/cases', () => ({
+  kind: 'RESOURCE',
+  directoryId: selectedId.value || undefined,
+}))
+
+const nodes = computed(
+  () => new Map(rows.value.map((row) => [row.id, { ...row, children: [] } as DirectoryNode])),
+)
+const root = computed<DirectoryNode>(() => {
+  const tree: DirectoryNode = {
+    id: 0,
+    name: '晋城古名居数字资源总库',
+    description: '',
+    resourceCount: 0,
+    publishedCount: 0,
+    pendingCount: 0,
+    children: [],
   }
-  return roots
+  for (const node of nodes.value.values())
+    (nodes.value.get(node.parentId ?? 0) || tree).children.push(node)
+  return tree
+})
+const summary = computed(() => {
+  const current = nodes.value.get(selectedId.value) || root.value
+  const counts = { total: 0, published: 0, pending: 0 }
+  const collect = (node: DirectoryNode) => {
+    counts.total += node.resourceCount
+    counts.published += node.publishedCount
+    counts.pending += node.pendingCount
+    node.children.forEach(collect)
+  }
+  collect(current)
+  return [
+    { label: '该节点及子级资源', value: counts.total, unit: '件' },
+    { label: '直接下级目录', value: current.children.length, unit: '个' },
+    { label: '已上架资源', value: counts.published, unit: '件' },
+    { label: '待审核资源', value: counts.pending, unit: '件' },
+  ]
 })
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    rows.value = await api<Category[]>(path)
+    rows.value = await api<Directory[]>('/directories')
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -45,12 +91,16 @@ async function load() {
   }
 }
 onMounted(load)
-function edit(r?: Category) {
+function pick(node: DirectoryNode) {
+  selectedId.value = node.id
+  search()
+}
+function edit(row?: Directory) {
   form.value = {
-    id: r?.id || 0,
-    name: r?.name || '',
-    description: r?.description || '',
-    parentId: r?.parentId,
+    id: row?.id || 0,
+    name: row?.name || '',
+    description: row?.description || '',
+    parentId: row ? (row.parentId ?? undefined) : selectedId.value || undefined,
   }
   formError.value = ''
   open.value = true
@@ -59,14 +109,10 @@ async function save() {
   busy.value = true
   formError.value = ''
   try {
-    const f = form.value
-    await api(path + (f.id ? '/' + f.id : ''), f.id ? 'PUT' : 'POST', {
-      name: f.name,
-      description: f.description,
-      ...(directories ? { parentId: f.parentId } : {}),
-    })
+    const { id, ...body } = form.value
+    await api('/directories' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', body)
     open.value = false
-    ElMessage.success('已保存')
+    ElMessage.success('目录已保存')
     await load()
   } catch (e) {
     formError.value = errorText(e)
@@ -75,64 +121,100 @@ async function save() {
   }
 }
 </script>
+
 <template>
-  <PageTitle
-    :title="directories ? '资源编目' : '档案分类'"
-    :description="directories ? '维护数字资源的归档目录。' : '维护古名居档案使用的分类。'"
-  >
-    <el-button v-if="manage" type="primary" :icon="Plus" @click="edit()">
-      新增{{ directories ? '目录' : '分类' }}
-    </el-button>
+  <PageTitle title="资源编目" description="按目录查看挂接资源、上架及待审核情况。">
+    <el-button v-if="manage" type="primary" :icon="Plus" @click="edit()">新增目录</el-button>
   </PageTitle>
-  <section class="panel">
-    <ErrorBox v-if="error" :message="error" @retry="load" />
-    <el-table
-      v-else
-      v-loading="loading"
-      :data="catalog"
-      row-key="id"
-      default-expand-all
-      empty-text="暂无记录"
-    >
-      <el-table-column label="名称" min-width="160">
-        <template #default="{ row }">
-          <span class="cell-icon">
+  <ErrorBox v-if="error" :message="error" @retry="load" />
+  <div v-else class="roster-layout" v-loading="loading">
+    <aside class="panel org-tree">
+      <h2>目录结构</h2>
+      <el-tree
+        :data="[root]"
+        node-key="id"
+        :props="{ label: 'name' }"
+        :current-node-key="selectedId"
+        :default-expanded-keys="[0]"
+        highlight-current
+        @node-click="pick"
+      >
+        <template #default="{ data }">
+          <span class="tree-item">
             <el-icon><FolderOpened /></el-icon>
-            {{ row.name }}
+            <span>{{ data.name }}</span>
+            <small v-if="data.resourceCount">{{ data.resourceCount }}</small>
           </span>
         </template>
-      </el-table-column>
-      <el-table-column v-if="directories" label="上级目录" min-width="130">
-        <template #default="{ row }">
-          {{ rows.find((r) => r.id === row.parentId)?.name || '根目录' }}
-        </template>
-      </el-table-column>
-      <el-table-column prop="description" label="说明" min-width="180" />
-      <el-table-column v-if="manage || directories" label="操作" width="160">
-        <template #default="{ row }">
-          <router-link
-            v-if="directories"
-            :to="{ path: '/resources', query: { directoryId: row.id } }"
-            class="text-link"
-          >
-            查看资源
-          </router-link>
-          <el-button v-if="manage" link type="primary" @click="edit(row)">编辑</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-  </section>
-  <el-dialog
-    v-model="open"
-    :title="(form.id ? '编辑' : '新增') + (directories ? '目录' : '分类')"
-    width="480px"
-  >
+      </el-tree>
+    </aside>
+    <section class="panel directory-detail">
+      <div class="panel-heading">
+        <div>
+          <h2>{{ selected?.name || root.name }}</h2>
+          <small>{{ selected?.description || '节点信息' }}</small>
+        </div>
+        <el-button v-if="manage && selected" link type="primary" @click="edit(selected)">
+          编辑目录
+        </el-button>
+      </div>
+      <dl class="summary-grid directory-summary" aria-label="目录资源概览">
+        <div v-for="item in summary" :key="item.label" class="summary-tile">
+          <dt>{{ item.label }}</dt>
+          <dd>
+            {{ item.value }}
+            <small>{{ item.unit }}</small>
+          </dd>
+        </div>
+      </dl>
+      <div class="panel-heading">
+        <h2>{{ selected ? '直接挂接资源' : '全部可见资源' }}</h2>
+        <router-link
+          v-if="session.has('resource:write')"
+          :to="{ path: '/upload', query: { directoryId: selectedId || undefined } }"
+          class="text-link"
+        >
+          挂接资源
+        </router-link>
+      </div>
+      <ErrorBox v-if="resourceError" :message="resourceError" @retry="loadResources" />
+      <el-table
+        v-else
+        v-loading="resourceLoading"
+        :data="resources"
+        row-key="id"
+        empty-text="当前目录暂无直接挂接资源"
+      >
+        <el-table-column label="资源名称" min-width="160">
+          <template #default="{ row }">
+            <router-link
+              :to="{
+                path: '/resources',
+                query: { caseId: row.id, directoryId: selectedId || undefined },
+              }"
+              class="text-link"
+            >
+              {{ row.title }}
+            </router-link>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" prop="category" min-width="90" />
+        <el-table-column label="状态" prop="status" width="90" />
+        <el-table-column label="上传人" prop="creatorName" min-width="90" />
+        <el-table-column label="更新时间" min-width="136">
+          <template #default="{ row }">{{ dateText(row.updatedAt) }}</template>
+        </el-table-column>
+      </el-table>
+      <Paging :page="page" :size="size" :total="total" @change="changePage" />
+    </section>
+  </div>
+  <el-dialog v-model="open" :title="form.id ? '编辑目录' : '新增目录'" width="480px">
     <form class="stack" @submit.prevent="save">
       <label>
         名称
         <el-input v-model="form.name" required maxlength="80" />
       </label>
-      <label v-if="directories">
+      <label>
         上级目录
         <el-select v-model="form.parentId" clearable placeholder="根目录">
           <el-option
@@ -155,3 +237,26 @@ async function save() {
     </form>
   </el-dialog>
 </template>
+
+<style scoped>
+.directory-detail {
+  min-width: 0;
+}
+.directory-summary {
+  padding: 0 18px;
+  margin-top: 0;
+}
+.tree-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+.tree-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree-item small {
+  color: var(--muted);
+}
+</style>

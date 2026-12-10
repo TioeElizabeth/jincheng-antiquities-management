@@ -28,6 +28,9 @@ jobs:
       - name: 生成独立验收凭据
         run: node script/init-env.mjs
       - name: 构建并启动双实例
+        env:
+          # GitHub 托管执行器访问 Maven Central 主站时可能遇到共享出口限流。
+          MAVEN_CENTRAL_URL: https://maven-central.storage-download.googleapis.com/maven2
         run: |
           docker compose --profile cluster config --quiet
           docker compose build api web

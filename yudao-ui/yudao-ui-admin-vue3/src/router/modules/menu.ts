@@ -42,14 +42,6 @@ export const groups = [
     ],
   },
   {
-    name: '古名居档案',
-    icon: FolderOpened,
-    pages: [
-      item('archives', '档案管理', 'Archives', 'archive:read'),
-      item('categories', '档案分类', 'Categories', 'archive:read'),
-    ],
-  },
-  {
     name: '文物产权管理',
     icon: Stamp,
     pages: [

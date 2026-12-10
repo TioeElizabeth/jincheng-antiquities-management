@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
+import { disposeScene } from '@/utils/three/dispose-scene'
 
 export interface MapSite {
   id: number
@@ -11,9 +12,9 @@ export interface MapSite {
   lat: number
   owner: string
   status: string
+  hasHazard?: boolean
 }
 
-import { disposeScene } from '@/utils/three/dispose-scene'
 export interface DistrictMap {
   features: {
     properties: { name: string }
@@ -33,12 +34,63 @@ const LEVEL_COLORS: Record<string, number> = {
 }
 const DISTRICT_COLORS = [0x6f8f78, 0x9a6a48, 0xb08052, 0x5f7f86, 0x8b7a5e, 0xa06a4e]
 
-/** 区县底图采用等距近似投影。点位和标签来自当前账号可读的档案。 */
+function contains(ring: THREE.Vector2[], point: THREE.Vector2) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i],
+      b = ring[j]
+    if (
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside
+  }
+  return inside
+}
+
+/** 在最大的行政区面内放置名牌，并避开被其他区县包围的孔洞。 */
+function labelCenter(shape: THREE.Shape) {
+  const { shape: ring, holes } = shape.extractPoints(12)
+  const center = new THREE.Vector2()
+  let twiceArea = 0
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length]
+    const cross = a.x * b.y - b.x * a.y
+    twiceArea += cross
+    center.addScaledVector(a, cross).addScaledVector(b, cross)
+  }
+  if (twiceArea === 0) return ring[0]
+  center.divideScalar(3 * twiceArea)
+  const inDistrict = (point: THREE.Vector2) =>
+    contains(ring, point) && !holes.some((hole) => contains(hole, point))
+  if (inDistrict(center)) return center
+  const limits = new THREE.Box2().setFromPoints(ring)
+  const size = limits.getSize(new THREE.Vector2())
+  let best = ring[0],
+    distance = Infinity
+  for (let y = 1; y < 12; y++)
+    for (let x = 1; x < 12; x++) {
+      const point = new THREE.Vector2(
+        limits.min.x + (size.x * x) / 12,
+        limits.min.y + (size.y * y) / 12,
+      )
+      const offset = point.distanceToSquared(center)
+      if (offset < distance && inDistrict(point)) {
+        best = point
+        distance = offset
+      }
+    }
+  return best
+}
+
+/** 区县名牌用于汇总导航。档案点位只使用产权台账中已保存的坐标。 */
 export function mountDistrictMap(
   el: HTMLElement,
   geo: DistrictMap,
   sites: MapSite[],
   select: (site: MapSite) => void,
+  districts: { count: (name: string) => number; select: (name: string) => void },
 ) {
   const features = geo.features
   const coords: number[][] = []
@@ -113,6 +165,8 @@ export function mountDistrictMap(
       feature.geometry.type === 'Polygon'
         ? [feature.geometry.coordinates]
         : feature.geometry.coordinates
+    let largest: THREE.Shape | undefined
+    let largestArea = 0
     polygons.forEach((polygon: number[][][], pIndex: number) => {
       const shape = new THREE.Shape(
         polygon[0].map(
@@ -125,6 +179,11 @@ export function mountDistrictMap(
             ring.map(([lng, lat]) => new THREE.Vector2(projectX(lng), (lat - cy) * scale)),
           ),
         )
+      const area = Math.abs(THREE.ShapeUtils.area(shape.getPoints()))
+      if (area > largestArea) {
+        largest = shape
+        largestArea = area
+      }
       const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false })
       geometry.rotateX(-Math.PI / 2)
       const mesh = new THREE.Mesh(
@@ -144,11 +203,24 @@ export function mountDistrictMap(
       )
       map.add(edges)
     })
+    if (!largest) return
+    const position = labelCenter(largest)
+    const name = feature.properties.name
+    const count = districts.count(name)
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'map3d-district-label'
+    button.textContent = name + ' · ' + count
+    button.setAttribute('aria-label', name + '，' + count + ' 条产权记录')
+    button.addEventListener('click', () => districts.select(name))
+    const label = new CSS2DObject(button)
+    label.position.set(position.x, 0.8, -position.y)
+    map.add(label)
   })
 
   const heads: THREE.Mesh[] = []
   sites.forEach((site) => {
-    const color = LEVEL_COLORS[site.level] || 0xd8a34a
+    const color = site.hasHazard ? 0xef7969 : LEVEL_COLORS[site.level] || 0xd8a34a
     const marker = new THREE.Group()
     marker.position.set(projectX(site.lng), 0.24, projectZ(site.lat))
     const stem = new THREE.Mesh(
@@ -244,6 +316,8 @@ export function mountDistrictMap(
     renderer!.setSize(width, height, false)
     labelRenderer!.setSize(width, height)
     camera.aspect = width / height
+    // 大屏侧栏收窄中栏时拉远初始视野，确保六个区县保持可见。
+    camera.zoom = Math.min(1, camera.aspect / 2.1)
     camera.updateProjectionMatrix()
     render()
   }

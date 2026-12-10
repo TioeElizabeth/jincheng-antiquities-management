@@ -109,7 +109,7 @@ async function lookup(keyword = '') {
   lookupBusy.value = true
   lookupError.value = ''
   try {
-    const res = await api<Page<Archive>>(query('/archives', { page: 1, size: 30, keyword }))
+    const res = await api<Page<Archive>>(query('/properties', { page: 1, size: 30, keyword }))
     if (seq === lookupSeq) archives.value = res.list
   } catch (e) {
     if (seq === lookupSeq) lookupError.value = errorText(e)
@@ -150,6 +150,7 @@ async function create(row?: Case) {
   if (['HAZARD', 'PROPERTY'].includes(formKind.value)) await lookup()
   if (formKind.value === 'RESOURCE')
     try {
+      form.value.directoryId = directoryFilter.value
       await loadDirectories()
     } catch (e) {
       formError.value = errorText(e)
@@ -174,7 +175,7 @@ async function save() {
     (k === 'HAZARD' && (!f.category || !f.severity)) ||
     (k === 'RESOURCE' && !f.directoryId)
   ) {
-    formError.value = '请补全关联档案、目录或隐患分类'
+    formError.value = '请补全关联产权记录、目录或隐患分类'
     return
   }
   busy.value = true
@@ -309,7 +310,7 @@ async function evidence(eventId: number) {
           <button class="text-link" @click="inspect(row)">{{ row.title }}</button>
         </template>
       </el-table-column>
-      <el-table-column v-if="!resource" prop="archiveName" label="关联档案" min-width="126" />
+      <el-table-column v-if="!resource" prop="archiveName" label="关联产权记录" min-width="126" />
       <el-table-column v-if="kind === 'HAZARD'" prop="severity" label="隐患等级" width="95" />
       <el-table-column
         v-if="kind === 'RESOURCE' && !myDownloads"
@@ -375,14 +376,14 @@ async function evidence(eventId: number) {
         <el-input v-model="form.title" required maxlength="150" />
       </label>
       <label v-if="['PROPERTY', 'HAZARD'].includes(formKind)">
-        关联档案
+        关联产权记录
         <el-select
           v-model="form.archiveId"
           filterable
           remote
           :remote-method="lookup"
           :loading="lookupBusy"
-          placeholder="输入名称检索档案"
+          placeholder="输入文物名称或编号"
         >
           <el-option
             v-for="r in archives"
@@ -495,7 +496,7 @@ async function evidence(eventId: number) {
       <dl class="detail-grid">
         <template
           v-for="[name, v] in [
-            ['关联档案', detail.archiveName],
+            ['关联产权记录', detail.archiveName],
             ['文物级别', detail.archiveLevel],
             ['隐患点位', detail.part],
             ['所属目录', detail.directoryName],

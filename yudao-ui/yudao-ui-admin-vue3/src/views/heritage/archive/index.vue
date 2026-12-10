@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {
-  getArchive,
-  getArchiveNames,
+  getProperty,
+  findProperties,
   getCategories,
-  getNextArchiveCode,
+  getNextPropertyCode,
 } from '@/api/heritage/archive'
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { jinchengDistricts } from '@/api/heritage/districts'
 import { ElMessage } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { api, query, errorText, dateText } from '@/config/axios/request'
@@ -18,17 +19,18 @@ import PageTitle from '@/components/PageTitle.vue'
 import ErrorBox from '@/components/ErrorBox.vue'
 import Paging from '@/components/Paging.vue'
 
-const property = useRoute().path === '/property'
 const categoryId = ref<number>()
 const session = useSession()
 const levels = ['国保', '省保', '市县保', '未定级']
-const districts = ['城区', '泽州县', '高平市', '阳城县', '陵川县', '沁水县']
+const districts = jinchengDistricts
+const route = useRoute()
+const router = useRouter()
 const level = ref('')
-const district = ref('')
+const district = ref(typeof route.query.district === 'string' ? route.query.district : '')
 const categories = ref<Category[]>([])
 const catError = ref('')
 const { rows, total, page, size, keyword, error, loading, load, search, changePage } =
-  usePaged<Archive>('/archives', () => ({
+  usePaged<Archive>('/properties', () => ({
     level: level.value,
     district: district.value,
     categoryId: categoryId.value,
@@ -43,6 +45,13 @@ async function loadCats() {
   }
 }
 onMounted(loadCats)
+watch(
+  () => route.query.district,
+  (value) => {
+    district.value = typeof value === 'string' ? value : ''
+    search()
+  },
+)
 
 const dialog = ref(false),
   detail = ref<Archive>(),
@@ -79,7 +88,7 @@ async function edit(row?: Archive) {
   dialog.value = true
   if (!row) {
     try {
-      form.value.code = await getNextArchiveCode()
+      form.value.code = await getNextPropertyCode()
     } catch {
       form.value.code = ''
     }
@@ -88,7 +97,7 @@ async function edit(row?: Archive) {
 type NameOption = { value: string }
 async function fetchNames(queryString: string, callback: (items: NameOption[]) => void) {
   try {
-    const result = await getArchiveNames(queryString)
+    const result = await findProperties(queryString)
     const seen = new Set<string>()
     const items: NameOption[] = []
     for (const archive of result.list) {
@@ -107,16 +116,31 @@ function canEdit(row: Archive) {
     (session.has('archive:manage') || row.creatorId === session.user?.id)
   )
 }
+watch(
+  () => route.query.recordId,
+  (value) => {
+    const id = Number(value)
+    if (Number.isSafeInteger(id) && id > 0) void inspect(id)
+  },
+  { immediate: true },
+)
+function closeDetail() {
+  detail.value = undefined
+  if (route.query.recordId) {
+    const { recordId, ...query } = route.query
+    void router.replace({ query })
+  }
+}
 async function inspect(id: number) {
   try {
-    detail.value = await getArchive(id)
+    detail.value = await getProperty(id)
   } catch (e) {
     ElMessage.error(errorText(e))
   }
 }
 async function save() {
   if (!form.value.code.trim()) {
-    formError.value = '请填写档案编号'
+    formError.value = '请填写文物编号'
     return
   }
   if (!form.value.name.trim()) {
@@ -124,7 +148,7 @@ async function save() {
     return
   }
   if (!form.value.categoryId || !form.value.district || !form.value.level) {
-    formError.value = '请选择档案分类、所属区县和保护级别'
+    formError.value = '请选择文物分类、所属区县和保护级别'
     return
   }
   busy.value = true
@@ -145,7 +169,7 @@ async function save() {
       version,
     } = form.value
     await api(
-      '/archives' + (editId.value ? '/' + editId.value : ''),
+      '/properties' + (editId.value ? '/' + editId.value : ''),
       editId.value ? 'PUT' : 'POST',
       {
         code,
@@ -166,7 +190,8 @@ async function save() {
       },
     )
     dialog.value = false
-    ElMessage.success('档案已保存')
+    ElMessage.success('产权记录已保存')
+    if (detail.value && detail.value.id === editId.value) await inspect(detail.value.id)
     await load()
   } catch (e) {
     formError.value = errorText(e)
@@ -176,25 +201,21 @@ async function save() {
 }
 </script>
 <template>
-  <PageTitle
-    :title="property ? '产权台账' : '古名居档案'"
-    :description="
-      property ? '查看权属单位、产权性质和登记状态。' : '按名称、位置、区县与保护级别查阅档案。'
-    "
-  >
+  <PageTitle title="产权台账" description="查看文物位置、产权单位、产权性质和登记状态。">
     <ExportButton
       :path="
         query('/exports/archives', {
           keyword,
           level,
           district,
-          scope: property ? 'property' : 'archive',
+          scope: 'property',
+          categoryId,
         })
       "
-      :name="property ? '台账' : '档案'"
+      name="台账"
     />
     <el-button v-if="session.has('archive:write')" type="primary" :icon="Plus" @click="edit()">
-      {{ property ? '新增产权记录' : '新增档案' }}
+      新增产权记录
     </el-button>
   </PageTitle>
   <ErrorBox v-if="catError" :message="catError" @retry="loadCats" />
@@ -203,16 +224,15 @@ async function save() {
       <el-input
         v-model="keyword"
         :prefix-icon="Search"
-        :placeholder="property ? '搜索名称、位置或权属单位' : '搜索名称、编号或位置'"
+        placeholder="搜索名称、编号、位置或权属单位"
         clearable
         aria-label="搜索产权记录"
       />
       <el-select
-        v-if="!property"
         v-model="categoryId"
         clearable
         placeholder="全部分类"
-        aria-label="档案分类"
+        aria-label="文物分类"
         @change="search"
       >
         <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
@@ -239,8 +259,8 @@ async function save() {
     </form>
     <ErrorBox v-if="error" :message="error" @retry="load" />
     <el-table v-else v-loading="loading" :data="rows" empty-text="暂无匹配的产权记录" row-key="id">
-      <el-table-column v-if="!property" prop="code" label="档案编号" min-width="140" />
-      <el-table-column v-if="!property" prop="categoryName" label="档案分类" min-width="90" />
+      <el-table-column prop="code" label="文物编号" min-width="140" />
+      <el-table-column prop="categoryName" label="文物分类" min-width="90" />
       <el-table-column label="名称" min-width="180">
         <template #default="{ row }">
           <button class="text-link" @click="inspect(row.id)">{{ row.name }}</button>
@@ -275,21 +295,29 @@ async function save() {
     </el-table>
     <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
-  <el-drawer
-    :model-value="!!detail"
-    :title="property ? '产权详情' : '档案详情'"
-    @close="detail = undefined"
-  >
+  <el-drawer :model-value="!!detail" title="产权详情" @close="closeDetail">
     <template v-if="detail">
       <div class="record-hero">
         <span class="tag">{{ detail.level }}</span>
         <h2>{{ detail.name }}</h2>
         <span>{{ detail.code }}</span>
       </div>
+      <div class="actions property-detail-actions">
+        <router-link
+          v-if="session.has('dashboard:read')"
+          :to="{ path: '/overview', query: { propertyId: detail.id } }"
+          class="text-link"
+        >
+          在地图中查看
+        </router-link>
+        <el-button v-if="canEdit(detail)" link type="primary" @click="edit(detail)">
+          编辑产权记录
+        </el-button>
+      </div>
       <dl class="detail-grid">
         <template
           v-for="[k, v] in [
-            ['档案分类', detail.categoryName],
+            ['文物分类', detail.categoryName],
             ['区县', detail.district],
             ['所在位置', detail.location],
             ['产权单位', detail.ownerUnit],
@@ -298,7 +326,7 @@ async function save() {
             ['占地面积（㎡）', detail.area],
             ['经度', detail.longitude],
             ['纬度', detail.latitude],
-            ['档案描述', detail.description],
+            ['文物描述', detail.description],
             ['更新时间', dateText(detail.updatedAt)],
           ]"
           :key="String(k)"
@@ -311,19 +339,18 @@ async function save() {
   </el-drawer>
   <el-dialog
     v-model="dialog"
-    :title="editId ? '编辑档案' : '新增档案'"
+    :title="editId ? '编辑产权记录' : '新增产权记录'"
     width="700px"
     destroy-on-close
   >
     <form class="form-grid" @submit.prevent="save">
       <label>
-        档案编号
+        文物编号
         <el-input v-model="form.code" required maxlength="40" />
       </label>
       <label>
         古名居名称
         <el-autocomplete
-          v-if="!property"
           v-model="form.name"
           :fetch-suggestions="fetchNames"
           value-key="value"
@@ -332,10 +359,9 @@ async function save() {
           :debounce="250"
           clearable
         />
-        <el-input v-else v-model="form.name" required maxlength="120" />
       </label>
       <label>
-        档案分类
+        文物分类
         <el-select v-model="form.categoryId" placeholder="选择分类">
           <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
         </el-select>
@@ -397,15 +423,13 @@ async function save() {
         />
       </label>
       <label class="full">
-        档案描述
+        文物描述
         <el-input type="textarea" v-model="form.description" :rows="3" maxlength="2000" />
       </label>
       <el-alert v-if="formError" class="full" type="error" :title="formError" :closable="false" />
       <div class="actions full">
         <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="busy" native-type="submit">
-          {{ property ? '保存产权记录' : '保存档案' }}
-        </el-button>
+        <el-button type="primary" :loading="busy" native-type="submit">保存产权记录</el-button>
       </div>
     </form>
   </el-dialog>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { Plus, Search, OfficeBuilding, Location, User, Grid } from '@element-plus/icons-vue'
 import { api, query, errorText } from '@/config/axios/request'
 import ExportButton from '@/components/ExportButton.vue'
 import { usePaged } from '@/hooks/usePaged'
@@ -21,6 +21,7 @@ interface Unit {
   district: string
   unit: string
   members: number
+  siteCount: number
 }
 interface OrgNode {
   key: string
@@ -31,6 +32,28 @@ interface OrgNode {
 }
 const units = ref<Unit[]>([])
 const orgError = ref('')
+const orgLoading = ref(true)
+const summary = computed(() => [
+  {
+    label: '已覆盖区县',
+    value: new Set(units.value.map((unit) => unit.district)).size,
+    unit: '个',
+    icon: Location,
+  },
+  { label: '基层文保单位', value: units.value.length, unit: '个', icon: OfficeBuilding },
+  {
+    label: '登记文保员',
+    value: units.value.reduce((sum, unit) => sum + unit.members, 0),
+    unit: '人',
+    icon: User,
+  },
+  {
+    label: '登记责任点位',
+    value: units.value.reduce((sum, unit) => sum + unit.siteCount, 0),
+    unit: '处',
+    icon: Grid,
+  },
+])
 const selected = ref({ district: '', unit: '' })
 const tree = computed<OrgNode[]>(() => {
   const districts = new Map<string, OrgNode>()
@@ -59,10 +82,13 @@ const tree = computed<OrgNode[]>(() => {
 })
 async function loadUnits() {
   orgError.value = ''
+  orgLoading.value = true
   try {
     units.value = await api<Unit[]>('/organization')
   } catch (e) {
     orgError.value = errorText(e)
+  } finally {
+    orgLoading.value = false
   }
 }
 function selectNode(node: OrgNode) {
@@ -79,7 +105,7 @@ const blank = () => ({ id: 0, name: '', district: '', unit: '', site: '', phone:
   busy = ref(false),
   formError = ref('')
 function edit(row?: Guardian) {
-  form.value = row ? { ...row } : blank()
+  form.value = row ? { ...row } : { ...blank(), ...selected.value }
   formError.value = ''
   dialog.value = true
 }
@@ -128,9 +154,19 @@ async function remove(row: Guardian) {
       新增文保员
     </el-button>
   </PageTitle>
+  <dl v-loading="orgLoading" class="summary-grid" aria-label="组织概览">
+    <div v-for="item in summary" :key="item.label" class="summary-tile">
+      <el-icon class="summary-icon"><component :is="item.icon" /></el-icon>
+      <dt>{{ item.label }}</dt>
+      <dd>
+        {{ orgError ? '—' : item.value }}
+        <small>{{ item.unit }}</small>
+      </dd>
+    </div>
+  </dl>
   <div class="roster-layout">
     <aside class="panel org-tree">
-      <h2>行政组织</h2>
+      <h2>市县乡行政体系</h2>
       <ErrorBox v-if="orgError" :message="orgError" @retry="loadUnits" />
       <el-tree
         v-else
@@ -143,6 +179,10 @@ async function remove(row: Guardian) {
       />
     </aside>
     <section class="panel">
+      <div class="panel-heading">
+        <h2>文保员名册</h2>
+        <small>{{ selected.unit || selected.district || '全市' }}</small>
+      </div>
       <form class="filters" @submit.prevent="search">
         <el-input
           v-model="keyword"

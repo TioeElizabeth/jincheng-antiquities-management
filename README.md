@@ -83,7 +83,9 @@ node script/import-demo.mjs
 - `heritage_archive`：档案编号、名称、分类、区县、位置、保护级别、描述、WGS84 坐标、创建人、版本。
 - `heritage_property`：与档案一对一关联的产权单位、产权性质、权属状态、面积，`archive_id` 唯一。
 
-“古名居档案”维护档案主数据；“产权台账”通过 `heritage_archive` 与 `heritage_property` 关联查询，列表仍展示产权单位、性质、权属状态和面积。产权变更复核通过后只回写 `heritage_property.owner_unit`，档案版本同步递增，避免并发覆盖。
+独立的档案管理及分类入口已隐藏。产权台账、产权变更、隐患上报和地图点位以 `heritage_property` 为入口，通过既有外键读取文物编号、名称和坐标。产权变更复核通过后回写产权单位，记录版本同步递增，避免并发覆盖。
+
+工作台保留原有统计及近期动态。资源编目通过目录树与节点卡片查看挂接资源，组织架构显示从名册汇总的区县、单位、文保员与责任点位。资源总览支持刷新、全屏、三维点位与院落模型。
 
 新增档案时：
 
@@ -162,6 +164,8 @@ cd ..
 双实例脚本默认直连 A（8080）和 B（8081）。它在 A 登录，持同一令牌访问 B，再分别验证撤权、停用、改密、重置、退出和审计。业务脚本通过不同账号操作，检查两级审批、退回重报、整改材料、资源下载和组织权限。Linux 的浏览器验收主机可使用 `npx playwright install --with-deps chromium` 安装浏览器依赖。已有 Edge 的 Windows 主机可设置 `$env:BROWSER_CHANNEL='msedge'`。
 
 修改宿主端口时，在 `.env` 中配置 `WEB_PORT`、`API_PORT`、`PEER_PORT`，同时为验收脚本设置 `WEB_BASE`、`API_BASE`、`PEER_BASE` 三个完整地址。CI 在 PR 和推送到 main 时构建镜像，在 MySQL、Redis 和两个 Java 进程上运行同样的验收。
+
+后端镜像构建默认从 Maven Central 下载依赖。主站限流时可通过 `MAVEN_CENTRAL_URL` 指定镜像地址。GitHub Actions 使用 Google Cloud 托管的 Maven Central 镜像。
 
 ### 使用本机 MySQL 和 Redis 开发
 

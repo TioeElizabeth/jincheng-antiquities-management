@@ -29,7 +29,7 @@ export async function verifyHazardReview(admin, browser, origin) {
   const reviewerId = await adminApi('/system/users', 'POST', { ...profile, username, password })
   const reviewer = await browser.newPage({ viewport: { width: 1024, height: 900 } })
   try {
-    const matches = await adminApi('/archives?keyword=DEMO-JC-001')
+    const matches = await adminApi('/properties?keyword=DEMO-JC-001')
     const archiveId = matches.list[0].id
     const title = '隐患初审验收 ' + suffix
     const hazard = await adminApi('/cases', 'POST', {

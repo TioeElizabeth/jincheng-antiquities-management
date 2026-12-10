@@ -231,9 +231,8 @@ public class CaseServiceImpl implements CaseService {
         archive = req.archiveId();
         Map<String, Object> row =
             db.one(
-                "SELECT COALESCE(p.owner_unit,'') owner_unit,a.creator_id"
-                    + " FROM heritage_archive a LEFT JOIN heritage_property p ON p.archive_id=a.id"
-                    + " WHERE a.id=?",
+                "SELECT p.owner_unit,a.creator_id FROM heritage_property p JOIN heritage_archive a"
+                    + " ON a.id=p.archive_id WHERE p.archive_id=?",
                 archive);
         if (kind == CaseKind.PROPERTY) {
           check(req.fileId() != null && !text(req.newOwner()).isEmpty(), "请上传变更依据并填写新权属单位");

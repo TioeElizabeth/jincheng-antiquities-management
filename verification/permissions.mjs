@@ -28,13 +28,13 @@ export async function verifyPermissions(admin, browser, origin) {
 
   const guest = await browser.newPage()
   try {
-    await guest.goto(origin + '/archives')
+    await guest.goto(origin + '/property')
     await guest.locator('#login-user').fill(username)
     await guest.locator('#login-pass').fill(password)
     await guest.getByRole('button', { name: '登录工作台' }).click()
-    await guest.waitForURL('**/archives')
-    await guest.getByPlaceholder('搜索名称、编号或位置').waitFor()
-    assert.equal(await guest.getByRole('button', { name: '新增档案' }).count(), 0)
+    await guest.waitForURL('**/property')
+    await guest.getByPlaceholder('搜索名称、编号、位置或权属单位').waitFor()
+    assert.equal(await guest.getByRole('button', { name: '新增产权记录' }).count(), 0)
     await guest.goto(origin + '/roles')
     await guest.getByText('暂无访问权限', { exact: true }).waitFor()
 
@@ -48,7 +48,7 @@ export async function verifyPermissions(admin, browser, origin) {
     await dialog.locator('.el-checkbox', { hasText: '工作台、消息与资源总览' }).click()
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
-    await guest.goto(origin + '/archives')
+    await guest.goto(origin + '/property')
     await guest.getByText('暂无访问权限', { exact: true }).waitFor()
     await guest.goto(origin + '/home')
     await guest.getByRole('heading', { name: '古名居保护工作台' }).waitFor()
