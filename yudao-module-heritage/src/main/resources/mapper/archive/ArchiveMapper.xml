@@ -8,9 +8,9 @@
     a.description, a.creator_id, a.version, a.updated_at, a.longitude, a.latitude
   </sql>
   <sql id="relation">
-    FROM heritage_archive a
+    FROM heritage_property p
+    JOIN heritage_archive a ON a.id = p.archive_id
     JOIN heritage_category c ON c.id = a.category_id
-    LEFT JOIN heritage_property p ON p.archive_id = a.id
   </sql>
   <sql id="filters">
     <where>
@@ -36,7 +36,7 @@
   <select id="selectPoints" resultType="cn.jincheng.module.heritage.controller.admin.archive.vo.ArchivePointRespVO">
     SELECT a.id,a.code,a.name,a.level,a.district,a.longitude,a.latitude,
            COALESCE(p.owner_unit,'') AS owner_unit, COALESCE(p.ownership_status,'权属清晰') AS ownership_status
-      FROM heritage_archive a LEFT JOIN heritage_property p ON p.archive_id = a.id
+      FROM heritage_property p JOIN heritage_archive a ON a.id = p.archive_id
      WHERE a.longitude IS NOT NULL ORDER BY a.id
   </select>
   <select id="selectCategory" resultType="long">SELECT id FROM heritage_category WHERE id = #{id}</select>

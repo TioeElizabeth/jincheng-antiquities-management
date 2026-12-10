@@ -30,7 +30,7 @@ const nav = computed(() =>
 )
 const active = computed(() => pages.find((p) => '/' + p.id === route.path))
 const group = computed(() => groups.find((g) => g.pages.some((p) => p.id === active.value?.id)))
-const opened = ref<string[]>(['工作台', '古名居档案']),
+const opened = ref<string[]>(['工作台', '文物产权管理']),
   mobile = ref(false),
   pwd = ref(false),
   profileOpen = ref(false),

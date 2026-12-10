@@ -25,7 +25,7 @@ public class ArchiveController {
     this.workspace = workspace;
   }
 
-  @GetMapping("/archives")
+  @GetMapping({"/properties", "/archives"})
   @PreAuthorize("hasAuthority('archive:read')")
   public CommonResult<PageResult<ArchiveRespVO>> list(
       @RequestParam(defaultValue = "1") int page,
@@ -37,31 +37,31 @@ public class ArchiveController {
     return CommonResult.ok(archives.search(page, size, keyword, categoryId, level, district));
   }
 
-  @GetMapping("/archives/points")
+  @GetMapping({"/properties/points", "/archives/points"})
   @PreAuthorize("hasAuthority('archive:read')")
   public CommonResult<List<ArchivePointRespVO>> points() {
     return CommonResult.ok(archives.points());
   }
 
-  @GetMapping("/archives/next-code")
+  @GetMapping({"/properties/next-code", "/archives/next-code"})
   @PreAuthorize("hasAuthority('archive:write')")
   public CommonResult<String> nextCode() {
     return CommonResult.ok(archives.nextCode());
   }
 
-  @GetMapping("/archives/{id}")
+  @GetMapping({"/properties/{id}", "/archives/{id}"})
   @PreAuthorize("hasAuthority('archive:read')")
   public CommonResult<ArchiveRespVO> detail(@PathVariable long id) {
     return CommonResult.ok(archives.detail(id));
   }
 
-  @PostMapping("/archives")
+  @PostMapping({"/properties", "/archives"})
   @PreAuthorize("hasAuthority('archive:write')")
   public CommonResult<?> create(@Valid @RequestBody ArchiveSaveReqVO body) {
     return CommonResult.ok(archives.save(null, body));
   }
 
-  @PutMapping("/archives/{id}")
+  @PutMapping({"/properties/{id}", "/archives/{id}"})
   @PreAuthorize("hasAuthority('archive:write')")
   public CommonResult<?> update(@PathVariable long id, @Valid @RequestBody ArchiveSaveReqVO body) {
     return CommonResult.ok(archives.save(id, body));

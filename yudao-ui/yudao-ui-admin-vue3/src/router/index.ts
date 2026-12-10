@@ -28,6 +28,8 @@ export const router = createRouter({
       component: Shell,
       children: [
         { path: '', redirect: '/home' },
+        { path: 'archives', redirect: '/property' },
+        { path: 'categories', redirect: '/property' },
         ...pages.map((p) => ({
           path: p.id,
           component: views[p.view],
