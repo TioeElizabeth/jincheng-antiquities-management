@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { getArchivesOnMap } from '@/api/heritage/archive'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { getPropertyPoints } from '@/api/heritage/archive'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { errorText } from '@/config/axios/request'
 import { mountDistrictMap, type DistrictMap, type MapSite } from '@/utils/three/district-map'
 
+const props = defineProps<{ hazardIds?: number[]; refreshKey?: number }>()
 const host = ref<HTMLElement>()
 const sites = ref<MapSite[]>([])
 const selected = ref<MapSite>()
@@ -25,7 +26,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const points = await getArchivesOnMap()
+    const points = await getPropertyPoints()
     if (request !== generation) return
     sites.value = points.map((p) => ({
       id: p.id,
@@ -36,6 +37,7 @@ async function load() {
       lat: p.latitude!,
       owner: p.ownerUnit,
       status: p.ownershipStatus,
+      hasHazard: props.hazardIds?.includes(p.id),
     }))
     const response = await fetch('/geo/jincheng.geojson')
     if (!response.ok) throw new Error('区县边界文件加载失败')
@@ -51,6 +53,7 @@ async function load() {
   }
 }
 onMounted(load)
+watch(() => props.refreshKey, load)
 onBeforeUnmount(() => {
   generation++
   cleanup?.()
@@ -76,6 +79,7 @@ onBeforeUnmount(() => {
         <aside v-if="selected" class="map3d-info">
           <button class="map3d-close" aria-label="关闭" @click="selected = undefined">×</button>
           <span class="tag">{{ selected.level }}</span>
+          <span v-if="selected.hasHazard" class="tag danger">有未闭环隐患</span>
           <h3>{{ selected.name }}</h3>
           <dl>
             <dt>区县</dt>

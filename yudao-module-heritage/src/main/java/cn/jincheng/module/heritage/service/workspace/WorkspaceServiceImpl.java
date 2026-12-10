@@ -27,7 +27,30 @@ public class WorkspaceServiceImpl implements WorkspaceService {
   @Transactional(readOnly = true)
   public Map<String, Object> dashboard() {
     Map<String, Object> result = new LinkedHashMap<>();
-    result.put("archiveCount", db.count("SELECT COUNT(*) FROM heritage_archive"));
+    result.put("archiveCount", db.count("SELECT COUNT(*) FROM heritage_property"));
+    result.put("guardianCount", db.count("SELECT COUNT(*) FROM heritage_guardian"));
+    if (CurrentUser.has("workflow:read")) {
+      // 最新事项和地图标注只使用当前账号有权查看的隐患。
+      String visible =
+          " FROM heritage_case c WHERE c.kind='HAZARD' AND (? OR c.creator_id=? OR c.status='已闭环')";
+      boolean reviewer = CurrentUser.has("workflow:review");
+      result.put(
+          "recentHazards",
+          db.list(
+              "SELECT c.id,c.title,c.status,c.severity,c.updated_at"
+                  + visible
+                  + " ORDER BY c.updated_at DESC,c.id DESC LIMIT 5",
+              reviewer,
+              CurrentUser.id()));
+      result.put(
+          "hazardPointIds",
+          db.list(
+              "SELECT DISTINCT c.archive_id AS id"
+                  + visible
+                  + " AND c.archive_id IS NOT NULL AND c.status<>'已闭环'",
+              reviewer,
+              CurrentUser.id()));
+    }
     result.put(
         "resourceCount",
         db.count("SELECT COUNT(*) FROM heritage_case WHERE kind='RESOURCE' AND status='已上架'"));
@@ -59,13 +82,14 @@ public class WorkspaceServiceImpl implements WorkspaceService {
     result.put(
         "byDistrict",
         db.list(
-            "SELECT district name,COUNT(*) AS value FROM heritage_archive GROUP BY district ORDER"
-                + " BY COUNT(*) DESC,district"));
+            "SELECT a.district name,COUNT(*) AS value FROM heritage_property p JOIN"
+                + " heritage_archive a ON a.id=p.archive_id GROUP BY a.district ORDER BY COUNT(*)"
+                + " DESC,a.district"));
     result.put(
         "byLevel",
         db.list(
-            "SELECT level name,COUNT(*) AS value FROM heritage_archive GROUP BY level ORDER BY"
-                + " COUNT(*) DESC,level"));
+            "SELECT a.level name,COUNT(*) AS value FROM heritage_property p JOIN heritage_archive a"
+                + " ON a.id=p.archive_id GROUP BY a.level ORDER BY COUNT(*) DESC,a.level"));
     result.put(
         "bySeverity",
         db.list(
@@ -88,10 +112,18 @@ public class WorkspaceServiceImpl implements WorkspaceService {
   }
 
   public List<Map<String, Object>> catalogs(boolean directory) {
+    if (!directory) return db.list("SELECT * FROM heritage_category ORDER BY id");
+    // 目录汇总遵守资源列表的可见性，待审记录只计入本人或审核人的视图。
     return db.list(
-        "SELECT * FROM "
-            + (directory ? "heritage_directory" : "heritage_category")
-            + " ORDER BY id");
+        "SELECT d.*,COUNT(c.id) resource_count,"
+            + " COUNT(CASE WHEN c.status='已上架' THEN 1 END) published_count,"
+            + " COUNT(CASE WHEN c.status='待审核' THEN 1 END) pending_count"
+            + " FROM heritage_directory d LEFT JOIN heritage_case c ON c.directory_id=d.id"
+            + " AND ? AND c.kind='RESOURCE' AND (c.status='已上架' OR c.creator_id=? OR ?)"
+            + " GROUP BY d.id ORDER BY d.id",
+        CurrentUser.has("resource:read"),
+        CurrentUser.id(),
+        CurrentUser.has("resource:review"));
   }
 
   /** 移动目录前锁住目录树，禁止将节点移到自身或后代节点下。 */
@@ -168,8 +200,8 @@ public class WorkspaceServiceImpl implements WorkspaceService {
 
   public List<Map<String, Object>> organization() {
     return db.list(
-        "SELECT district,unit,COUNT(*) AS members FROM heritage_guardian GROUP BY district,unit"
-            + " ORDER BY district,unit");
+        "SELECT district,unit,COUNT(*) AS members, COUNT(DISTINCT NULLIF(site,'')) AS site_count"
+            + " FROM heritage_guardian GROUP BY district,unit ORDER BY district,unit");
   }
 
   public PageResult<Map<String, Object>> guardians(

@@ -1233,3 +1233,45 @@ form .actions {
     max-height: 230px;
   }
 }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.summary-tile {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--line, #dbe1d6);
+  border-radius: 10px;
+  background: #f7f9f3;
+  overflow-wrap: anywhere;
+}
+.summary-tile dt {
+  color: var(--muted);
+  font-size: 0.83rem;
+}
+.summary-tile dd {
+  margin: 4px 0 0;
+  color: var(--ink, #203d35);
+  font-weight: 750;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+}
+.summary-tile small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.78rem;
+}
+.summary-icon {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  color: #628675;
+}
+@media (max-width: 900px) {
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

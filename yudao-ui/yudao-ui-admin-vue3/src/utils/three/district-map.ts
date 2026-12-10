@@ -11,6 +11,7 @@ export interface MapSite {
   lat: number
   owner: string
   status: string
+  hasHazard?: boolean
 }
 
 import { disposeScene } from '@/utils/three/dispose-scene'
@@ -148,7 +149,7 @@ export function mountDistrictMap(
 
   const heads: THREE.Mesh[] = []
   sites.forEach((site) => {
-    const color = LEVEL_COLORS[site.level] || 0xd8a34a
+    const color = site.hasHazard ? 0xef7969 : LEVEL_COLORS[site.level] || 0xd8a34a
     const marker = new THREE.Group()
     marker.position.set(projectX(site.lng), 0.24, projectZ(site.lat))
     const stem = new THREE.Mesh(
@@ -244,6 +245,8 @@ export function mountDistrictMap(
     renderer!.setSize(width, height, false)
     labelRenderer!.setSize(width, height)
     camera.aspect = width / height
+    // 大屏侧栏收窄中栏时拉远初始视野，确保六个区县保持可见。
+    camera.zoom = Math.min(1, camera.aspect / 2.1)
     camera.updateProjectionMatrix()
     render()
   }
