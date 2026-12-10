@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 
 import { ElMessage } from 'element-plus'
 import { Clock, FullScreen, Refresh } from '@element-plus/icons-vue'
 import { useSession } from '@/store/modules/user'
+import { districtName, jinchengDistricts } from '@/api/heritage/districts'
 import { api, dateText, errorText } from '@/config/axios/request'
 import PageTitle from '@/components/PageTitle.vue'
 import ErrorBox from '@/components/ErrorBox.vue'
@@ -31,6 +32,7 @@ const CourtyardModel = defineAsyncComponent(() => import('@/components/Courtyard
 const session = useSession()
 const screen = ref<HTMLElement>()
 const scene = ref('map')
+const activeDistrict = ref('')
 const stats = ref<OverviewStats>()
 const updated = ref<Date>()
 const loading = ref(false)
@@ -61,9 +63,20 @@ const cards = computed(() => [
   { label: '未闭环隐患', value: stats.value?.hazardCount, unit: '条' },
   { label: '登记文保员', value: stats.value?.guardianCount, unit: '人' },
 ])
-const maximum = computed(() =>
-  Math.max(1, ...(stats.value?.byDistrict ?? []).map((row) => row.value)),
-)
+const districtRows = computed(() => {
+  const totals = new Map<string, number>(jinchengDistricts.map((name) => [name, 0]))
+  for (const row of stats.value?.byDistrict ?? []) {
+    const name = districtName(row.name)
+    totals.set(name, (totals.get(name) ?? 0) + row.value)
+  }
+  return [...totals].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value)
+})
+const maximum = computed(() => Math.max(1, ...districtRows.value.map((row) => row.value)))
+function pickDistrict(name: string) {
+  if (!session.has('archive:read')) return
+  scene.value = 'map'
+  activeDistrict.value = activeDistrict.value === name ? '' : name
+}
 const mutedColors = ['#dd7968', '#e7ad65', '#69bd99', '#87a6c5']
 const riskParts = computed(() => {
   const rows = stats.value?.bySeverity ?? []
@@ -139,8 +152,16 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
         <article class="screen-panel districts">
           <h3>各县（市、区）文物建筑分布</h3>
           <ul v-if="stats.byDistrict.length" class="district-bars">
-            <li v-for="item in stats.byDistrict" :key="item.name">
-              <span>{{ item.name }}</span>
+            <li v-for="item in districtRows" :key="item.name">
+              <button
+                v-if="session.has('archive:read')"
+                type="button"
+                :aria-pressed="activeDistrict === item.name"
+                @click="pickDistrict(item.name)"
+              >
+                {{ item.name }}
+              </button>
+              <span v-else>{{ item.name }}</span>
               <i><b :style="{ width: (100 * item.value) / maximum + '%' }"></b></i>
               <strong>{{ item.value }}</strong>
             </li>
@@ -153,6 +174,7 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
             <el-tab-pane label="区县分布" name="map">
               <Map3D
                 v-if="scene === 'map' && session.has('archive:read')"
+                v-model:district="activeDistrict"
                 :hazard-ids="hazardIds"
                 :refresh-key="refreshKey"
               />
@@ -389,6 +411,24 @@ onBeforeUnmount(() => document.removeEventListener('fullscreenchange', syncFulls
   align-items: center;
   margin: 12px 0;
   font-size: 0.78rem;
+}
+.district-bars button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.district-bars button[aria-pressed='true'] {
+  color: var(--screen-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.district-bars button:focus-visible {
+  outline: 2px solid var(--screen-gold);
+  outline-offset: 2px;
 }
 .district-bars i {
   height: 7px;

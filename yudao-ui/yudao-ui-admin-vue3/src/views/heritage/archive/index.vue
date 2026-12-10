@@ -5,7 +5,9 @@ import {
   getCategories,
   getNextPropertyCode,
 } from '@/api/heritage/archive'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { jinchengDistricts } from '@/api/heritage/districts'
 import { ElMessage } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { api, query, errorText, dateText } from '@/config/axios/request'
@@ -20,9 +22,11 @@ import Paging from '@/components/Paging.vue'
 const categoryId = ref<number>()
 const session = useSession()
 const levels = ['国保', '省保', '市县保', '未定级']
-const districts = ['城区', '泽州县', '高平市', '阳城县', '陵川县', '沁水县']
+const districts = jinchengDistricts
+const route = useRoute()
+const router = useRouter()
 const level = ref('')
-const district = ref('')
+const district = ref(typeof route.query.district === 'string' ? route.query.district : '')
 const categories = ref<Category[]>([])
 const catError = ref('')
 const { rows, total, page, size, keyword, error, loading, load, search, changePage } =
@@ -41,6 +45,13 @@ async function loadCats() {
   }
 }
 onMounted(loadCats)
+watch(
+  () => route.query.district,
+  (value) => {
+    district.value = typeof value === 'string' ? value : ''
+    search()
+  },
+)
 
 const dialog = ref(false),
   detail = ref<Archive>(),
@@ -105,6 +116,21 @@ function canEdit(row: Archive) {
     (session.has('archive:manage') || row.creatorId === session.user?.id)
   )
 }
+watch(
+  () => route.query.recordId,
+  (value) => {
+    const id = Number(value)
+    if (Number.isSafeInteger(id) && id > 0) void inspect(id)
+  },
+  { immediate: true },
+)
+function closeDetail() {
+  detail.value = undefined
+  if (route.query.recordId) {
+    const { recordId, ...query } = route.query
+    void router.replace({ query })
+  }
+}
 async function inspect(id: number) {
   try {
     detail.value = await getProperty(id)
@@ -165,6 +191,7 @@ async function save() {
     )
     dialog.value = false
     ElMessage.success('产权记录已保存')
+    if (detail.value && detail.value.id === editId.value) await inspect(detail.value.id)
     await load()
   } catch (e) {
     formError.value = errorText(e)
@@ -268,12 +295,24 @@ async function save() {
     </el-table>
     <Paging :page="page" :size="size" :total="total" @change="changePage" />
   </section>
-  <el-drawer :model-value="!!detail" title="产权详情" @close="detail = undefined">
+  <el-drawer :model-value="!!detail" title="产权详情" @close="closeDetail">
     <template v-if="detail">
       <div class="record-hero">
         <span class="tag">{{ detail.level }}</span>
         <h2>{{ detail.name }}</h2>
         <span>{{ detail.code }}</span>
+      </div>
+      <div class="actions property-detail-actions">
+        <router-link
+          v-if="session.has('dashboard:read')"
+          :to="{ path: '/overview', query: { propertyId: detail.id } }"
+          class="text-link"
+        >
+          在地图中查看
+        </router-link>
+        <el-button v-if="canEdit(detail)" link type="primary" @click="edit(detail)">
+          编辑产权记录
+        </el-button>
       </div>
       <dl class="detail-grid">
         <template

@@ -90,8 +90,23 @@ try {
   await page.getByRole('button', { name: '退出全屏', exact: true }).click()
   console.log('通过：旧档案入口跳转、组织概览、编目节点卡片及资源大屏全屏操作。')
 
+  await page.getByRole('button', { name: /^阳城县，[0-9]+ 条产权记录$/ }).click()
+  await page
+    .getByLabel('选择地图档案')
+    .getByRole('option', { name: /阳城县 ·/ })
+    .waitFor({ state: 'attached' })
   await page.getByLabel('选择地图档案').selectOption({ label: '演示 · 松风院' })
   await page.locator('.map3d-info').getByRole('heading', { name: '演示 · 松风院' }).waitFor()
+  await page.getByRole('link', { name: '查看产权详情 →' }).click()
+  await page.waitForURL('**/property?recordId=*')
+  await page
+    .getByRole('dialog', { name: '产权详情' })
+    .getByRole('heading', { name: '演示 · 松风院' })
+    .waitFor()
+  await page.getByRole('link', { name: '在地图中查看' }).click()
+  await page.waitForURL('**/overview?propertyId=*')
+  await page.locator('.map3d-info').getByRole('heading', { name: '演示 · 松风院' }).waitFor()
+  console.log('通过：区县标注筛选与地图、产权台账的双向定位。')
   if (process.env.EVIDENCE_DIR)
     await page.screenshot({ path: join(process.env.EVIDENCE_DIR, 'overview.png') })
   await page.getByRole('tab', { name: '院落模型' }).click()
